@@ -86,7 +86,7 @@
                     </span>
                     <span id="file-badge" class="hidden px-2 py-0.5 text-[11px] font-mono rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/40"></span>
                 </div>
-                <p class="text-xs text-slate-400">High-Visibility Warehouse Terminal • Aisle A29–A27 • Real Scale 1:1</p>
+                <p class="text-xs text-slate-400">Aisle A29–A27 • Level 1 Split (01A/01B) • A27 Odd Bays • 1,678 Locations</p>
             </div>
         </div>
 
@@ -322,11 +322,21 @@
             supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         }
 
-        const STORAGE_KEY = 'td_warehouse_amber_1678_v1';
+        const STORAGE_KEY = 'td_warehouse_amber_layout_v2';
         let locationsData = [];
         let filteredLocations = [];
         let selectedCode = 'A29-001-01A-01';
         let highlightEmptyOnly = false;
+
+        // ผังระยะห่างที่ปรับให้สัดส่วน Aisle และช่อง Location ดูโปร่งและเป็นสัดส่วนสมจริงขึ้น
+        const RACK_SPEC = {
+            bayWidth: 2.3,
+            bayGap: 0.35,
+            levelHeight: 1.55,
+            rackDepth: 1.05,
+            aisleZSpacing: 22,      // ระยะห่างระหว่างแถวทางเดิน A29 / A28 / A27
+            sideOffsetFromAisle: 3.4 // ระยะห่างจากกึ่งกลางทางเดินไปยังฝั่งคี่ (-) และฝั่งคู่ (+)
+        };
 
         let scene, camera, renderer, controls, raycaster, pointer;
         let boxMeshes = [];
@@ -341,18 +351,22 @@
             window._toastT = setTimeout(() => t.classList.add('hidden'), 3000);
         }
 
+        // สร้าง Location ครบ 1,678 ช่อง โดยจัดกลุ่ม Bay ให้ความยาวแถวสัดส่วนสมดุลกันทั้ง 3 Aisle
         function generateDefaultLocations() {
             const list = [];
             const configs = [
-                { aisle: 'A29', aisleIdx: 0, bays: Array.from({ length: 56 }, (_, i) => i + 1) },
-                { aisle: 'A28', aisleIdx: 1, bays: Array.from({ length: 56 }, (_, i) => i + 1) },
-                { aisle: 'A27', aisleIdx: 2, bays: Array.from({ length: 128 }, (_, i) => i * 2 + 1) }
+                { aisle: 'A29', aisleIdx: 0, bays: Array.from({ length: 56 }, (_, i) => i + 1) },          // 56 bays -> 392 slots
+                { aisle: 'A28', aisleIdx: 1, bays: Array.from({ length: 56 }, (_, i) => i + 1) },          // 56 bays -> 392 slots
+                { aisle: 'A27', aisleIdx: 2, bays: Array.from({ length: 128 }, (_, i) => i * 2 + 1) }     // 894 slots (รวม 1,678)
             ];
 
             configs.forEach(cfg => {
+                const colsPerSide = cfg.aisle === 'A27' ? 32 : 28;
                 cfg.bays.forEach((bayNum, bIdx) => {
                     const bayStr = String(bayNum).padStart(3, '0');
-                    const side = (bayNum % 2 === 1) ? 'ODD' : 'EVEN';
+                    const side = (cfg.aisle === 'A27') ? (bIdx % 2 === 0 ? 'ODD' : 'EVEN') : ((bayNum % 2 === 1) ? 'ODD' : 'EVEN');
+                    const colIdx = (cfg.aisle === 'A27') ? Math.floor(bIdx / 2) : Math.floor((bayNum - 1) / 2);
+
                     for (let lvl = 1; lvl <= 6; lvl++) {
                         if (cfg.aisle === 'A27' && bIdx === 127 && lvl >= 5) continue;
                         const lvlStr = String(lvl).padStart(2, '0');
@@ -363,8 +377,9 @@
                                     aisle: cfg.aisle,
                                     aisleIdx: cfg.aisleIdx,
                                     bay: bayNum,
-                                    bayPosIdx: cfg.aisle === 'A27' ? Math.floor(bIdx / 2) : Math.floor((bayNum - 1) / 2),
-                                    side: cfg.aisle === 'A27' ? (bIdx % 2 === 0 ? 'ODD' : 'EVEN') : side,
+                                    colIdx,
+                                    colsPerSide,
+                                    side,
                                     level: lvl,
                                     subSlot: tag,
                                     subIdx: sIdx,
@@ -380,8 +395,9 @@
                                 aisle: cfg.aisle,
                                 aisleIdx: cfg.aisleIdx,
                                 bay: bayNum,
-                                bayPosIdx: cfg.aisle === 'A27' ? Math.floor(bIdx / 2) : Math.floor((bayNum - 1) / 2),
-                                side: cfg.aisle === 'A27' ? (bIdx % 2 === 0 ? 'ODD' : 'EVEN') : side,
+                                colIdx,
+                                colsPerSide,
+                                side,
                                 level: lvl,
                                 subSlot: '01',
                                 subIdx: 0,
@@ -590,14 +606,14 @@
         function initThree() {
             const container = document.getElementById('canvas-container');
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x1b1d22);
-            scene.fog = new THREE.FogExp2(0x1b1d22, 0.0045);
+            scene.background = new THREE.Color(0x16181d);
+            scene.fog = new THREE.FogExp2(0x16181d, 0.0035);
 
             const w = Math.max(container.clientWidth, 400);
             const h = Math.max(container.clientHeight, 400);
 
-            camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 500);
-            camera.position.set(-16, 17, 46);
+            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 600);
+            camera.position.set(-18, 22, 68);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(w, h);
@@ -608,36 +624,36 @@
             controls = new THREE.OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
             controls.dampingFactor = 0.06;
-            controls.target.set(28, 4.5, 14);
+            controls.target.set(34, 4, 22);
 
-            scene.add(new THREE.AmbientLight(0xfff7ed, 0.72));
-            const keyLight = new THREE.DirectionalLight(0xffedd5, 0.95);
-            keyLight.position.set(30, 65, 45);
+            scene.add(new THREE.AmbientLight(0xfff7ed, 0.75));
+            const keyLight = new THREE.DirectionalLight(0xffedd5, 0.9);
+            keyLight.position.set(35, 75, 50);
             scene.add(keyLight);
 
             const rimLight = new THREE.DirectionalLight(0xf59e0b, 0.35);
-            rimLight.position.set(-35, 30, -20);
+            rimLight.position.set(-30, 30, -25);
             scene.add(rimLight);
 
+            // Concrete Floor + Clear Aisle Lanes
             const floor = new THREE.Mesh(
-                new THREE.PlaneGeometry(260, 180),
-                new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.9, metalness: 0.08 })
+                new THREE.PlaneGeometry(300, 220),
+                new THREE.MeshStandardMaterial({ color: 0x22252c, roughness: 0.9, metalness: 0.08 })
             );
             floor.rotation.x = -Math.PI / 2;
-            floor.position.set(45, 0, 14);
+            floor.position.set(55, 0, 22);
             scene.add(floor);
 
-            [0, 14, 28].forEach(zCenter => {
-                const lineL = new THREE.Mesh(
-                    new THREE.PlaneGeometry(180, 0.12),
-                    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
-                );
+            [0, 1, 2].forEach(aIdx => {
+                const zCenter = aIdx * RACK_SPEC.aisleZSpacing;
+                const laneMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.55 });
+                const lineL = new THREE.Mesh(new THREE.PlaneGeometry(110, 0.14), laneMat);
                 lineL.rotation.x = -Math.PI / 2;
-                lineL.position.set(45, 0.01, zCenter - 1.55);
+                lineL.position.set(36, 0.01, zCenter - 2.1);
                 scene.add(lineL);
 
                 const lineR = lineL.clone();
-                lineR.position.z = zCenter + 1.55;
+                lineR.position.z = zCenter + 2.1;
                 scene.add(lineR);
             });
 
@@ -670,7 +686,7 @@
 
             const tex = new THREE.CanvasTexture(c);
             const mesh = new THREE.Mesh(
-                new THREE.PlaneGeometry(2.4, 1.2),
+                new THREE.PlaneGeometry(3.2, 1.6),
                 new THREE.MeshBasicMaterial({ map: tex })
             );
             mesh.rotation.x = -Math.PI / 2;
@@ -686,33 +702,35 @@
             if (rackStructureGroup) scene.remove(rackStructureGroup);
             rackStructureGroup = new THREE.Group();
 
-            const bayW = 2.3;
-            const lvlH = 1.65;
-            const rackD = 1.1;
-            const xStep = bayW + 0.08;
+            const { bayWidth, bayGap, levelHeight, rackDepth, aisleZSpacing, sideOffsetFromAisle } = RACK_SPEC;
+            const xStep = bayWidth + bayGap;
 
-            const postMat = new THREE.MeshStandardMaterial({ color: 0x3f444e, metalness: 0.6, roughness: 0.4 });
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x474d59, metalness: 0.6, roughness: 0.4 });
             const beamMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.35, roughness: 0.45 });
 
-            ['A29', 'A28', 'A27'].forEach((aisle, aIdx) => {
-                const zCenter = aIdx * 14;
-                const sign = makeFloorSign(aisle);
-                sign.position.set(-2.5, 0.02, zCenter);
+            // สร้างโครงชั้นวางตามความยาวจริงของแต่ละ Aisle (สมมาตรทั้ง 3 แถว)
+            [
+                { aisle: 'A29', aisleIdx: 0, cols: 28 },
+                { aisle: 'A28', aisleIdx: 1, cols: 28 },
+                { aisle: 'A27', aisleIdx: 2, cols: 32 }
+            ].forEach(cfg => {
+                const zCenter = cfg.aisleIdx * aisleZSpacing;
+                const sign = makeFloorSign(cfg.aisle);
+                sign.position.set(-3.2, 0.02, zCenter);
                 rackStructureGroup.add(sign);
 
-                const numCols = aisle === 'A27' ? 64 : 28;
-                const totalLen = numCols * xStep;
-                const totalH = 6 * lvlH;
+                const totalLen = cfg.cols * xStep;
+                const totalH = 6 * levelHeight;
 
-                [-2.35, 2.35].forEach(zSide => {
+                [-sideOffsetFromAisle, sideOffsetFromAisle].forEach(zSide => {
                     for (let l = 0; l <= 6; l++) {
-                        const beam = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 0.1, rackD + 0.06), beamMat);
-                        beam.position.set(totalLen / 2 - bayW / 2, l * lvlH + 0.05, zCenter + zSide);
+                        const beam = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 0.1, rackDepth + 0.06), beamMat);
+                        beam.position.set(totalLen / 2 - bayWidth / 2, l * levelHeight + 0.05, zCenter + zSide);
                         rackStructureGroup.add(beam);
                     }
-                    for (let c = 0; c <= numCols; c++) {
-                        const xP = c * xStep - bayW / 2;
-                        [-rackD / 2, rackD / 2].forEach(dz => {
+                    for (let c = 0; c <= cfg.cols; c++) {
+                        const xP = c * xStep - bayWidth / 2;
+                        [-rackDepth / 2, rackDepth / 2].forEach(dz => {
                             const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, totalH, 0.09), postMat);
                             post.position.set(xP, totalH / 2, zCenter + zSide + dz);
                             rackStructureGroup.add(post);
@@ -723,20 +741,21 @@
 
             scene.add(rackStructureGroup);
 
+            // วาดกล่อง Location ลงบนแต่ละ Bay และ Level
             filteredLocations.forEach(item => {
-                const zCenter = item.aisleIdx * 14;
-                const zPos = zCenter + (item.side === 'ODD' ? -2.35 : 2.35);
-                const xBase = item.bayPosIdx * xStep;
+                const zCenter = item.aisleIdx * aisleZSpacing;
+                const zPos = zCenter + (item.side === 'ODD' ? -sideOffsetFromAisle : sideOffsetFromAisle);
+                const xBase = item.colIdx * xStep;
 
-                let boxW = bayW - 0.34;
+                let boxW = bayWidth - 0.38;
                 let xOff = 0;
                 if (item.level === 1 && item.subSlot) {
-                    boxW = (bayW - 0.44) / 2;
-                    xOff = item.subIdx === 0 ? -(boxW / 2 + 0.06) : (boxW / 2 + 0.06);
+                    boxW = (bayWidth - 0.5) / 2;
+                    xOff = item.subIdx === 0 ? -(boxW / 2 + 0.07) : (boxW / 2 + 0.07);
                 }
 
-                const boxH = lvlH - 0.36;
-                const yPos = (item.level - 1) * lvlH + boxH / 2 + 0.14;
+                const boxH = levelHeight - 0.36;
+                const yPos = (item.level - 1) * levelHeight + boxH / 2 + 0.14;
 
                 let color = 0x16a34a;
                 if (item.status === 'OCCUPIED') color = 0xdc2626;
@@ -746,7 +765,7 @@
                 const isSelected = item.code === selectedCode;
 
                 const mesh = new THREE.Mesh(
-                    new THREE.BoxGeometry(boxW, boxH, rackD - 0.16),
+                    new THREE.BoxGeometry(boxW, boxH, rackDepth - 0.18),
                     new THREE.MeshStandardMaterial({
                         color: isSelected ? 0xfbbf24 : color,
                         roughness: 0.48,
@@ -888,26 +907,26 @@
 
         function setCameraPreset(mode) {
             if (mode === 'hero') {
-                camera.position.set(-16, 17, 46);
-                controls.target.set(28, 4.5, 14);
+                camera.position.set(-18, 22, 68);
+                controls.target.set(34, 4, 22);
             } else if (mode === 'a29') {
-                camera.position.set(-6, 3.8, 0);
-                controls.target.set(25, 3.2, 0);
+                camera.position.set(-7, 4.2, 0);
+                controls.target.set(28, 3.2, 0);
             } else if (mode === 'a28') {
-                camera.position.set(-6, 3.8, 14);
-                controls.target.set(25, 3.2, 14);
+                camera.position.set(-7, 4.2, RACK_SPEC.aisleZSpacing);
+                controls.target.set(28, 3.2, RACK_SPEC.aisleZSpacing);
             } else if (mode === 'a27') {
-                camera.position.set(-6, 3.8, 28);
-                controls.target.set(25, 3.2, 28);
+                camera.position.set(-7, 4.2, RACK_SPEC.aisleZSpacing * 2);
+                controls.target.set(28, 3.2, RACK_SPEC.aisleZSpacing * 2);
             } else if (mode === 'top') {
-                camera.position.set(35, 68, 14);
-                controls.target.set(35, 0, 14);
+                camera.position.set(36, 85, 22);
+                controls.target.set(36, 0, 22);
             }
             controls.update();
         }
 
         function moveCam(dir) {
-            const step = 3;
+            const step = 3.5;
             if (dir === 'up') { camera.position.x += step; controls.target.x += step; }
             if (dir === 'down') { camera.position.x -= step; controls.target.x -= step; }
             if (dir === 'left') { camera.position.z -= step; controls.target.z -= step; }
