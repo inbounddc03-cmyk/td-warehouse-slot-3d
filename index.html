@@ -3,265 +3,172 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Putaway & Location Checker 3D - TD Warehouse</title>
-    <!-- Tailwind CSS -->
+    <title>Putaway & Location Checker 3D - Amber Industrial</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Three.js & OrbitControls -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <!-- Font -->
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Prompt:wght@200;300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- SheetJS (Excel) -->
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <!-- Supabase Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
         body {
             font-family: 'Prompt', 'Chakra Petch', sans-serif;
+            background-color: #111317;
+            color: #e5e7eb;
             margin: 0;
             padding: 0;
             overflow-x: hidden;
-            transition: background-color 0.4s ease, color 0.4s ease;
         }
         .font-mono {
             font-family: 'JetBrains Mono', monospace;
         }
-
-        /* ------------------ THEME 1: AMBER INDUSTRIAL (DEFAULT) ------------------ */
-        body.theme-amber {
-            background-color: #0f1115;
-            color: #e2e8f0;
-        }
-        body.theme-amber .card-industrial {
-            background: linear-gradient(145deg, #181c24, #12151b);
-            border: 1px solid #332814;
-            box-shadow: inset 0 1px 0 rgba(251, 191, 36, 0.1), 0 4px 12px rgba(0, 0, 0, 0.4);
-            position: relative;
-        }
-        body.theme-amber .card-industrial::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0; height: 2px;
-            background: linear-gradient(90deg, #f59e0b, #d97706, transparent);
-            opacity: 0.7;
-        }
-        body.theme-amber .btn-amber-action {
-            background: linear-gradient(135deg, #d97706, #b45309);
-            color: #ffffff;
-            border: 1px solid #f59e0b;
-            box-shadow: 0 0 10px rgba(217, 119, 6, 0.25);
-            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-        }
-        body.theme-amber .btn-amber-action:hover {
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
-        }
-        body.theme-amber .hazard-stripe {
+        .hazard-bar {
             background: repeating-linear-gradient(
                 -45deg,
                 #f59e0b,
-                #f59e0b 8px,
-                #111827 8px,
-                #111827 16px
+                #f59e0b 10px,
+                #14161a 10px,
+                #14161a 20px
             );
         }
-        body.theme-amber .badge-amber-aisle {
-            background: #d97706;
-            color: #000;
+        .industrial-panel {
+            background: linear-gradient(180deg, #1b1e24 0%, #14171c 100%);
+            border: 1px solid #3f3118;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+        .kpi-card {
+            background: linear-gradient(180deg, #1e2128 0%, #15181e 100%);
+            border: 1px solid #4b3818;
+            border-top: 2px solid #f59e0b;
+        }
+        .btn-amber {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            color: #111317;
             font-weight: 700;
-            border: 1px solid #f59e0b;
-            box-shadow: 0 0 6px rgba(217, 119, 6, 0.3);
+            border: 1px solid #fbbf24;
+            box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
         }
-
-        /* ------------------ THEME 2: CLASSIC DARK ------------------ */
-        body.theme-classic {
-            background-color: #0a0f1d;
-            color: #f1f5f9;
+        .btn-amber:hover {
+            background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
         }
-        body.theme-classic .card-industrial {
-            background: #11192e;
-            border: 1px solid #1e293b;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-        }
-        body.theme-classic .card-industrial::before {
-            display: none;
-        }
-        body.theme-classic .btn-amber-action {
-            background: #0284c7;
+        .btn-issue {
+            background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%);
             color: #ffffff;
-            border: 1px solid #38bdf8;
-            box-shadow: none;
+            font-weight: 700;
+            border: 1px solid #fb923c;
         }
-        body.theme-classic .btn-amber-action:hover {
-            background: #0369a1;
+        .btn-issue:hover {
+            background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
         }
-        body.theme-classic .hazard-stripe {
-            background: #0f172a;
-        }
-        body.theme-classic .badge-amber-aisle {
-            background: #1e293b;
-            color: #f8fafc;
-            border: 1px solid #334155;
-            box-shadow: none;
-        }
-
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #111520;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #475569;
-        }
-
-        .color-empty { background-color: #10b981; }
-        .color-occupied { background-color: #ef4444; }
-        .color-disabled { background-color: #374151; }
-
-        .pulse-live {
-            animation: pulse-glow 2s infinite;
-        }
-        @keyframes pulse-glow {
-            0% { transform: scale(1); opacity: 0.8; }
-            50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 10px rgba(16, 185, 129, 0.6); }
-            100% { transform: scale(1); opacity: 0.8; }
-        }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #111317; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
     </style>
 </head>
-<body class="theme-amber min-h-screen flex flex-col antialiased">
+<body class="min-h-screen flex flex-col antialiased">
 
-    <!-- HEADER BAR -->
-    <header class="card-industrial border-b px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 z-10">
+    <div class="hazard-bar h-2 w-full"></div>
+
+    <header class="industrial-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 z-20">
         <div class="flex items-center gap-3">
-            <div class="p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg flex items-center justify-center">
-                <i data-lucide="package" class="w-6 h-6 text-amber-500"></i>
+            <div class="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/50 flex items-center justify-center">
+                <i data-lucide="warehouse" class="w-5 h-5 text-amber-400"></i>
             </div>
             <div>
                 <div class="flex items-center gap-2 flex-wrap">
-                    <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-1.5">
-                        Putaway &amp; Location Checker <span class="text-xs px-2 py-0.5 rounded bg-amber-500 text-black font-bold uppercase tracking-wider font-mono">3D Real Scale (1:1)</span>
-                    </h1>
-                    <div id="sync-status" class="flex items-center gap-1.5 text-xs bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                        <span id="sync-label" class="font-medium font-mono">Local Ready</span>
-                    </div>
-                    <div id="file-indicator" class="text-xs bg-blue-500/10 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded-full hidden">
-                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 inline mr-1"></i>
-                        <span id="file-name-text"></span>
-                    </div>
+                    <h1 class="text-lg font-bold text-white tracking-tight">Putaway &amp; Location Checker</h1>
+                    <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-amber-500 text-black">AMBER INDUSTRIAL 3D</span>
+                    <span id="sync-badge" class="px-2 py-0.5 text-[11px] font-mono rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span id="sync-text">Supabase Connected</span>
+                    </span>
+                    <span id="file-badge" class="hidden px-2 py-0.5 text-[11px] font-mono rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/40"></span>
                 </div>
-                <p class="text-xs text-slate-400 mt-0.5">Layout Fix-Asset • Aisle A29–A27 (56 Bays × 6 Levels • Level 1 Split 01A/01B • A27 Odd Only)</p>
+                <p class="text-xs text-slate-400">High-Visibility Warehouse Terminal • Aisle A29–A27 • Real Scale 1:1</p>
             </div>
         </div>
 
-        <!-- CONTROLS / THEME SWITCHER -->
         <div class="flex items-center gap-2 flex-wrap">
-            <button onclick="toggleTheme()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 font-medium text-xs transition duration-200" title="สลับธีมหน้าตา">
-                <i data-lucide="palette" class="w-4 h-4"></i>
-                <span id="theme-text">ธีม: Amber Industrial (แบบที่ 4)</span>
-                <span class="px-1.5 py-0.5 text-[10px] bg-amber-500 text-black rounded font-bold">สลับธีม</span>
-            </button>
-
-            <button onclick="document.getElementById('excel-upload').click();" class="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600/90 hover:bg-sky-500 border border-sky-400/30 text-white font-medium text-xs rounded-lg transition duration-200">
+            <button onclick="document.getElementById('excel-upload').click();" class="btn-amber px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition">
                 <i data-lucide="upload" class="w-4 h-4"></i>
                 <span>นำเข้า WMS (.xlsx / .csv)</span>
             </button>
-            <input type="file" id="excel-upload" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleExcelUpload(event)">
+            <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelUpload(event)">
 
-            <button onclick="fetchLocationsFromSupabase()" class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium text-xs rounded-lg transition duration-200">
-                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <button onclick="fetchLocationsFromSupabase()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-xs text-zinc-200 flex items-center gap-1.5 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-amber-400"></i>
                 <span>รีเฟรชข้อมูล</span>
             </button>
 
-            <button onclick="exportCSV()" class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium text-xs rounded-lg transition duration-200">
-                <i data-lucide="download" class="w-4 h-4"></i>
+            <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-xs text-zinc-200 flex items-center gap-1.5 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-amber-400"></i>
                 <span>ส่งออก CSV</span>
             </button>
 
-            <button onclick="resetAllLocations()" class="flex items-center gap-1.5 px-3 py-1.5 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/40 text-rose-300 font-medium text-xs rounded-lg transition duration-200" title="ล้างข้อมูลทั้งหมดให้ว่าง">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <button onclick="resetAllLocations()" class="px-3 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-700/60 text-xs text-rose-200 flex items-center gap-1.5 transition">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                 <span>รีเซ็ตคลัง</span>
             </button>
         </div>
     </header>
 
-    <!-- HAZARD STRIPE ACCENT -->
-    <div class="hazard-stripe h-1 w-full opacity-80"></div>
+    <main class="flex-1 flex flex-col lg:flex-row gap-3 p-3 overflow-hidden">
 
-    <!-- MAIN DASHBOARD CONTENT -->
-    <main class="flex-1 flex flex-col p-4 gap-4 overflow-y-auto">
+        <div class="flex-1 flex flex-col gap-3 min-w-0">
 
-        <!-- SUMMARY CARDS -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div class="card-industrial p-3 rounded-xl flex items-center justify-between">
-                <div>
-                    <span class="text-xs font-medium text-slate-400 block">Location ทั้งหมด</span>
-                    <span class="text-2xl font-bold font-mono tracking-tight text-white mt-1 block" id="stat-total">0</span>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                <div class="kpi-card rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-amber-300/80 font-mono block">LOCATIONS ทั้งหมด</span>
+                        <span id="stat-total" class="text-2xl font-bold font-mono text-amber-400 mt-0.5 block">1,678</span>
+                    </div>
+                    <i data-lucide="boxes" class="w-6 h-6 text-amber-500/60"></i>
                 </div>
-                <div class="p-2.5 bg-slate-800/80 rounded-lg border border-slate-700/50">
-                    <i data-lucide="layers" class="w-5 h-5 text-slate-400"></i>
+
+                <div class="kpi-card rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-emerald-300/80 font-mono block">AVAILABLE (ว่าง)</span>
+                        <span id="stat-empty" class="text-2xl font-bold font-mono text-emerald-400 mt-0.5 block">1,678</span>
+                    </div>
+                    <i data-lucide="check-square" class="w-6 h-6 text-emerald-500/60"></i>
+                </div>
+
+                <div class="kpi-card rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-rose-300/80 font-mono block">OCCUPIED (ไม่ว่าง)</span>
+                        <span id="stat-occupied" class="text-2xl font-bold font-mono text-rose-400 mt-0.5 block">0</span>
+                    </div>
+                    <i data-lucide="package-check" class="w-6 h-6 text-rose-500/60"></i>
+                </div>
+
+                <div class="kpi-card rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-zinc-400 font-mono block">DISABLED (งดใช้งาน)</span>
+                        <span id="stat-disabled" class="text-2xl font-bold font-mono text-zinc-300 mt-0.5 block">0</span>
+                    </div>
+                    <i data-lucide="ban" class="w-6 h-6 text-zinc-500"></i>
                 </div>
             </div>
 
-            <div class="card-industrial p-3 rounded-xl flex items-center justify-between border-l-4 border-l-emerald-500">
-                <div>
-                    <span class="text-xs font-medium text-slate-400 block">ว่าง (สีเขียว)</span>
-                    <span class="text-2xl font-bold font-mono tracking-tight text-emerald-400 mt-1 block" id="stat-empty">0</span>
+            <div class="industrial-panel rounded-xl p-2.5 flex flex-wrap items-center gap-2">
+                <div class="flex-1 min-w-[220px] relative">
+                    <i data-lucide="search" class="w-4 h-4 text-amber-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="applyFiltersAndRender()" placeholder="ค้นหา Location (เช่น A29-001-01A-01), Bay หรือ Asset ID..."
+                           class="w-full bg-[#101216] border border-zinc-700 focus:border-amber-500 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white font-mono focus:outline-none">
                 </div>
-                <div class="p-2.5 bg-emerald-500/10 rounded-lg border border-emerald-500/20">
-                    <i data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
-                </div>
-            </div>
 
-            <div class="card-industrial p-3 rounded-xl flex items-center justify-between border-l-4 border-l-rose-500">
-                <div>
-                    <span class="text-xs font-medium text-slate-400 block">ไม่ว่าง (สีแดง)</span>
-                    <span class="text-2xl font-bold font-mono tracking-tight text-rose-500 mt-1 block" id="stat-occupied">0</span>
-                </div>
-                <div class="p-2.5 bg-rose-500/10 rounded-lg border border-rose-500/20">
-                    <i data-lucide="alert-circle" class="w-5 h-5 text-rose-500"></i>
-                </div>
-            </div>
-
-            <div class="card-industrial p-3 rounded-xl flex items-center justify-between border-l-4 border-l-slate-600">
-                <div>
-                    <span class="text-xs font-medium text-slate-400 block">งดใช้งาน (สีดำ)</span>
-                    <span class="text-2xl font-bold font-mono tracking-tight text-slate-400 mt-1 block" id="stat-disabled">0</span>
-                </div>
-                <div class="p-2.5 bg-slate-800/80 rounded-lg border border-slate-700/50">
-                    <i data-lucide="slash" class="w-5 h-5 text-slate-500"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- SEARCH & FILTER BAR -->
-        <div class="card-industrial p-3 rounded-xl flex flex-wrap items-center gap-3">
-            <div class="flex-1 min-w-[260px] relative">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input type="text" id="search-input" oninput="applyFiltersAndRender()" placeholder="ค้นหา Location (เช่น A29-001-01A-01), Bay หรือ Asset ID..."
-                       class="w-full bg-[#1b212d] border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:outline-none focus:border-amber-500 transition font-mono">
-            </div>
-
-            <div class="flex items-center gap-2 flex-wrap text-sm">
-                <select id="filter-aisle" onchange="applyFiltersAndRender()" class="bg-[#1b212d] border border-slate-700 rounded-lg px-3 py-2 text-slate-300 focus:outline-none focus:border-amber-500 font-medium">
+                <select id="filter-aisle" onchange="applyFiltersAndRender()" class="bg-[#101216] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none">
                     <option value="ALL">ทุก Aisle (A29, A28, A27)</option>
                     <option value="A29">Aisle A29</option>
                     <option value="A28">Aisle A28</option>
                     <option value="A27">Aisle A27</option>
                 </select>
 
-                <select id="filter-level" onchange="applyFiltersAndRender()" class="bg-[#1b212d] border border-slate-700 rounded-lg px-3 py-2 text-slate-300 focus:outline-none focus:border-amber-500 font-medium">
+                <select id="filter-level" onchange="applyFiltersAndRender()" class="bg-[#101216] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none">
                     <option value="ALL">ทุก Level (1–6)</option>
-                    <option value="1">Level 1</option>
+                    <option value="1">Level 1 (01A/01B)</option>
                     <option value="2">Level 2</option>
                     <option value="3">Level 3</option>
                     <option value="4">Level 4</option>
@@ -269,442 +176,283 @@
                     <option value="6">Level 6</option>
                 </select>
 
-                <select id="filter-zone" onchange="applyFiltersAndRender()" class="bg-[#1b212d] border border-slate-700 rounded-lg px-3 py-2 text-slate-300 focus:outline-none focus:border-amber-500 font-medium">
-                    <option value="ALL">ทุก Zone</option>
-                </select>
-
-                <select id="filter-status" onchange="applyFiltersAndRender()" class="bg-[#1b212d] border border-slate-700 rounded-lg px-3 py-2 text-slate-300 focus:outline-none focus:border-amber-500 font-medium">
+                <select id="filter-status" onchange="applyFiltersAndRender()" class="bg-[#101216] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none">
                     <option value="ALL">ทุกสถานะ</option>
-                    <option value="EMPTY">เฉพาะที่ว่าง (สีเขียว)</option>
-                    <option value="OCCUPIED">เฉพาะไม่ว่าง (สีแดง)</option>
-                    <option value="DISABLED">เฉพาะงดใช้งาน (สีดำ)</option>
+                    <option value="EMPTY">เฉพาะที่ว่าง (เขียว)</option>
+                    <option value="OCCUPIED">เฉพาะไม่ว่าง (แดง)</option>
+                    <option value="DISABLED">เฉพาะงดใช้งาน (ดำ)</option>
                 </select>
 
-                <label class="flex items-center gap-2 cursor-pointer select-none text-slate-300">
-                    <input type="checkbox" id="chk-only-empty" onchange="applyFiltersAndRender()" class="rounded border-slate-700 text-amber-500 focus:ring-amber-500 bg-[#1b212d] w-4 h-4">
+                <label class="flex items-center gap-1.5 text-xs text-amber-300 cursor-pointer select-none px-1">
+                    <input type="checkbox" id="chk-only-empty" onchange="applyFiltersAndRender()" class="accent-amber-500 w-3.5 h-3.5">
                     <span>เฉพาะที่ว่าง</span>
                 </label>
             </div>
-        </div>
 
-        <!-- 3D VIEW & CONTROLS CONTAINER -->
-        <div id="view-wrapper" class="flex-1 min-h-[480px] relative rounded-xl border border-slate-800 overflow-hidden flex flex-col card-industrial">
-            <!-- CAMERA PRESET TOOLBAR -->
-            <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-1.5 p-1 bg-slate-900/90 backdrop-blur border border-slate-700/60 rounded-lg shadow-xl">
-                <button onclick="setCameraPreset('all')" class="px-2.5 py-1.5 text-xs font-medium rounded text-slate-200 hover:bg-slate-800 flex items-center gap-1 transition">
-                    <i data-lucide="eye" class="w-3.5 h-3.5"></i> ภาพรวมทั้งคลัง
-                </button>
-                <div class="w-px h-4 bg-slate-700 my-auto"></div>
-                <button onclick="setCameraPreset('a29')" class="px-2.5 py-1.5 text-xs font-medium rounded text-slate-200 hover:bg-slate-800 flex items-center gap-1 transition">
-                    <i data-lucide="navigation" class="w-3.5 h-3.5"></i> เดินทางเดิน A29 (ซ้ายคี่-ขวาคู่)
-                </button>
-                <button onclick="setCameraPreset('a28')" class="px-2.5 py-1.5 text-xs font-medium rounded text-slate-200 hover:bg-slate-800 flex items-center gap-1 transition">
-                    <i data-lucide="navigation" class="w-3.5 h-3.5"></i> เดินทางเดิน A28 / A27
-                </button>
-                <button onclick="setCameraPreset('split')" class="px-2.5 py-1.5 text-xs font-medium rounded text-slate-200 hover:bg-slate-800 flex items-center gap-1 transition">
-                    <i data-lucide="split" class="w-3.5 h-3.5"></i> ดูชั้นแบ่งครึ่ง A29 (01A / 01B)
-                </button>
-                <button onclick="toggleFirstPerson()" id="btn-fp" class="px-2.5 py-1.5 text-xs font-medium rounded text-slate-200 hover:bg-slate-800 flex items-center gap-1 transition">
-                    <i data-lucide="user" class="w-3.5 h-3.5"></i> มุมมอง First-Person
-                </button>
-                <button onclick="toggleTopView()" id="btn-top" class="px-2.5 py-1.5 text-xs font-medium rounded text-slate-200 hover:bg-slate-800 flex items-center gap-1 transition">
-                    <i data-lucide="map" class="w-3.5 h-3.5"></i> บนลงล่าง / เต็มจอ
-                </button>
-            </div>
+            <div id="viewport-box" class="flex-1 min-h-[440px] relative rounded-xl border border-amber-500/35 overflow-hidden bg-[#16181d] shadow-2xl">
+                <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-1.5 bg-zinc-950/85 backdrop-blur border border-amber-500/30 p-1 rounded-lg">
+                    <button onclick="setCameraPreset('hero')" class="px-2.5 py-1 text-xs rounded bg-amber-500 text-black font-bold">มุมมองรวม 3D</button>
+                    <button onclick="setCameraPreset('a29')" class="px-2.5 py-1 text-xs rounded hover:bg-zinc-800 text-zinc-200">ทางเดิน A29</button>
+                    <button onclick="setCameraPreset('a28')" class="px-2.5 py-1 text-xs rounded hover:bg-zinc-800 text-zinc-200">ทางเดิน A28</button>
+                    <button onclick="setCameraPreset('a27')" class="px-2.5 py-1 text-xs rounded hover:bg-zinc-800 text-zinc-200">ทางเดิน A27</button>
+                    <button onclick="setCameraPreset('top')" class="px-2.5 py-1 text-xs rounded hover:bg-zinc-800 text-zinc-200">มุมสูง</button>
+                </div>
 
-            <!-- FLOATING SPEC / LEGEND BOX -->
-            <div class="absolute top-3 right-3 z-10 w-64 p-3 bg-slate-950/90 backdrop-blur-md border border-slate-700/80 rounded-xl text-xs text-slate-300 shadow-2xl">
-                <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2">
-                    <span class="font-bold text-white flex items-center gap-1">
-                        <i data-lucide="info" class="w-3.5 h-3.5 text-amber-500"></i> สเปกคลัง TD (สเกลจริง 1:1)
-                    </span>
-                    <span class="badge-amber-aisle px-1.5 py-0.5 rounded text-[10px]">56 Bays</span>
+                <div class="absolute top-3 right-3 z-10 bg-zinc-950/85 backdrop-blur border border-zinc-700/80 rounded-lg px-3 py-2 text-[11px] space-y-1">
+                    <div class="font-bold text-amber-400 font-mono">RACK LEGEND</div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span><span>ว่าง (Available)</span></div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span><span>ไม่ว่าง (Occupied)</span></div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-zinc-600 inline-block"></span><span>งดใช้งาน (Disabled)</span></div>
                 </div>
-                <div class="space-y-1 text-slate-400 font-mono">
-                    <p>Bay: กว้าง 2.3m • สูง 2.2m • ลึก 1.05m</p>
-                    <p>6 Levels • ทางเดินกว้าง 3.5m • A27 ฝั่งคี่</p>
-                </div>
-                <div class="mt-2.5 pt-2 border-t border-slate-800 space-y-1.5">
-                    <div class="flex items-center gap-2">
-                        <span class="w-3 h-3 rounded color-empty block"></span>
-                        <span>ว่าง (พร้อมนำเข้าเก็บ)</span>
+
+                <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+                <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div class="bg-zinc-950/85 border border-zinc-800 px-3 py-1.5 rounded-lg text-xs text-zinc-300 pointer-events-auto flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span>คลิกที่กล่องเพื่อเลือกช่อง • ดับเบิ้ลคลิกเพื่อจัดการ Putaway / Issue</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-3 h-3 rounded color-occupied block"></span>
-                        <span>ไม่ว่าง (มีสินค้า/ทรัพย์สินวางอยู่)</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-3 h-3 rounded color-disabled block"></span>
-                        <span>งดใช้งาน (ไม่ใช่ Normal)</span>
+                    <div class="flex items-center gap-1.5 bg-zinc-950/90 border border-zinc-700 p-1 rounded-lg pointer-events-auto">
+                        <button onclick="toggleHighlightEmpty()" id="btn-highlight" class="px-2.5 py-1 text-[11px] rounded bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-medium">เน้นเฉพาะช่องว่าง</button>
+                        <button onclick="moveCam('left')" class="w-7 h-7 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-bold text-xs">←</button>
+                        <button onclick="moveCam('up')" class="w-7 h-7 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-bold text-xs">↑</button>
+                        <button onclick="moveCam('down')" class="w-7 h-7 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-bold text-xs">↓</button>
+                        <button onclick="moveCam('right')" class="w-7 h-7 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-bold text-xs">→</button>
                     </div>
                 </div>
-            </div>
 
-            <!-- 3D CANVAS -->
-            <div id="canvas-container" class="flex-1 w-full h-full cursor-grab active:cursor-grabbing bg-[#090b0f]"></div>
-
-            <!-- BOTTOM CANVAS STATUS / CONTROLS -->
-            <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-                <div class="bg-slate-950/85 backdrop-blur border border-slate-800 px-3 py-1.5 rounded-lg text-xs text-slate-400 pointer-events-auto flex items-center gap-3">
-                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded bg-amber-500 inline-block"></span> หันหน้าเข้า Aisle: Bay คี่อยู่ซ้าย • Bay คู่อยู่ขวา</span>
-                    <span class="text-slate-600">|</span>
-                    <span>ลากหมุน/ซูม • ดับเบิ้ลคลิกที่ช่องเพื่อจัดการ</span>
-                </div>
-
-                <div class="flex items-center gap-1.5 bg-slate-950/85 backdrop-blur border border-slate-800 p-1 rounded-lg pointer-events-auto">
-                    <button onclick="toggleRackMode('fill')" id="btn-mode-fill" class="px-2 py-1 text-[11px] rounded bg-amber-500 text-black font-bold transition">
-                        โหมด: สีทึบ
-                    </button>
-                    <button onclick="toggleRackMode('wire')" id="btn-mode-wire" class="px-2 py-1 text-[11px] rounded hover:bg-slate-800 text-slate-400 transition">
-                        เน้นช่องว่าง
-                    </button>
-                    <button onclick="toggleAisleLabels()" id="btn-labels-aisle" class="px-2 py-1 text-[11px] rounded bg-slate-800 text-amber-400 font-medium transition">
-                        ป้าย Bay
-                    </button>
-                    <button onclick="toggleLocationLabels()" id="btn-labels-loc" class="px-2 py-1 text-[11px] rounded hover:bg-slate-800 text-slate-400 transition">
-                        ป้าย Location
-                    </button>
-                    <div class="flex items-center gap-1 ml-1">
-                        <button onclick="moveFP('up')" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs">↑</button>
-                        <button onclick="moveFP('down')" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs">↓</button>
-                        <button onclick="moveFP('left')" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs">←</button>
-                        <button onclick="moveFP('right')" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs">→</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- HOVER TOOLTIP -->
-            <div id="tooltip" class="absolute hidden pointer-events-none bg-slate-950/95 border border-amber-500/50 rounded-lg p-2.5 shadow-2xl text-xs text-slate-200 z-50 max-w-xs font-mono">
-                <div class="font-bold text-amber-400 text-sm border-b border-slate-800 pb-1 mb-1" id="tip-loc">A29-001-01A-01</div>
-                <div class="space-y-0.5">
-                    <div>Zone: <span id="tip-zone" class="text-white">Fix-Asset BW4</span></div>
-                    <div>สถานะ: <span id="tip-status" class="font-bold">ว่าง</span></div>
-                    <div id="tip-asset-row">Asset ID: <span id="tip-asset" class="text-emerald-400 font-bold">-</span></div>
-                    <div id="tip-qty-row">จำนวน: <span id="tip-qty" class="text-white">0</span></div>
+                <div id="tooltip" class="hidden absolute pointer-events-none z-30 bg-zinc-950/95 border border-amber-500 rounded-lg p-2.5 text-xs font-mono shadow-2xl">
+                    <div id="tip-loc" class="font-bold text-amber-400 text-sm">A29-001-01A-01</div>
+                    <div class="text-zinc-300 mt-0.5">Zone: <span id="tip-zone" class="text-white">-</span></div>
+                    <div class="text-zinc-300">สถานะ: <span id="tip-status" class="font-bold">-</span></div>
+                    <div class="text-zinc-300">Asset ID: <span id="tip-asset" class="text-amber-300">-</span></div>
                 </div>
             </div>
         </div>
+
+        <aside class="w-full lg:w-80 industrial-panel rounded-xl flex flex-col justify-between overflow-hidden shrink-0">
+            <div>
+                <div class="hazard-bar h-1.5 w-full"></div>
+                <div class="p-3.5 border-b border-zinc-800 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-amber-400 block">LOCATION INSPECTOR</span>
+                        <h2 id="insp-code" class="text-lg font-bold font-mono text-white mt-0.5">A29-001-01A-01</h2>
+                    </div>
+                    <span id="insp-badge" class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">ว่าง</span>
+                </div>
+
+                <div class="p-3.5 space-y-3 text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-zinc-900/90 border border-zinc-800 rounded-lg p-2">
+                            <span class="text-zinc-500 block">Aisle / Bay</span>
+                            <span id="insp-aisle-bay" class="font-mono font-bold text-white text-sm">A29 / Bay 001</span>
+                        </div>
+                        <div class="bg-zinc-900/90 border border-zinc-800 rounded-lg p-2">
+                            <span class="text-zinc-500 block">Level / Slot</span>
+                            <span id="insp-level-slot" class="font-mono font-bold text-amber-400 text-sm">Level 1 (01A)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-zinc-900/90 border border-zinc-800 rounded-lg p-2.5 space-y-1 font-mono">
+                        <div class="flex justify-between"><span class="text-zinc-500">Zone:</span><span id="insp-zone" class="text-zinc-200">Fix-Asset A29</span></div>
+                        <div class="flex justify-between"><span class="text-zinc-500">Asset ID:</span><span id="insp-asset" class="text-amber-300 font-bold">-</span></div>
+                        <div class="flex justify-between"><span class="text-zinc-500">จำนวน:</span><span id="insp-qty" class="text-white font-bold">0</span></div>
+                    </div>
+
+                    <div class="pt-2 border-t border-zinc-800 space-y-2">
+                        <div class="font-bold text-amber-400 flex items-center gap-1.5">
+                            <i data-lucide="package-plus" class="w-4 h-4"></i>
+                            <span>จัดการช่องจัดเก็บ (Quick Action)</span>
+                        </div>
+                        <div>
+                            <label class="text-zinc-400 block mb-1">Asset ID / รหัสทรัพย์สิน</label>
+                            <input type="text" id="quick-asset" placeholder="สแกนหรือพิมพ์ Asset ID..."
+                                   class="w-full bg-[#101216] border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-zinc-400 block mb-1">จำนวน</label>
+                                <input type="number" id="quick-qty" value="1" min="1"
+                                       class="w-full bg-[#101216] border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="text-zinc-400 block mb-1">สถานะช่อง</label>
+                                <select id="quick-status-select" onchange="setSelectedStatusDirect(this.value)" class="w-full bg-[#101216] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none">
+                                    <option value="EMPTY">ว่าง (เขียว)</option>
+                                    <option value="OCCUPIED">ไม่ว่าง (แดง)</option>
+                                    <option value="DISABLED">งดใช้งาน (ดำ)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <button onclick="quickPutaway()" class="btn-amber py-2.5 rounded-lg text-xs tracking-wide uppercase flex items-center justify-center gap-1 transition">
+                                <i data-lucide="arrow-down-to-line" class="w-4 h-4"></i>
+                                <span>PUTAWAY</span>
+                            </button>
+                            <button onclick="quickIssue()" class="btn-issue py-2.5 rounded-lg text-xs tracking-wide uppercase flex items-center justify-center gap-1 transition">
+                                <i data-lucide="arrow-up-from-line" class="w-4 h-4"></i>
+                                <span>ISSUE</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3.5 bg-zinc-950/60 border-t border-zinc-800 space-y-2 text-xs">
+                <div class="font-bold text-zinc-300 flex items-center justify-between">
+                    <span>สัดส่วนพื้นที่ว่างราย Aisle</span>
+                    <span class="text-[11px] font-mono text-amber-400">1,678 TOTAL</span>
+                </div>
+                <div id="aisle-bars" class="space-y-1.5 font-mono text-[11px]"></div>
+            </div>
+        </aside>
     </main>
 
-    <!-- PUTAWAY / ISSUE DIALOG MODAL -->
-    <div id="action-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="card-industrial w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-amber-500/30">
-            <div class="hazard-stripe h-1.5 w-full"></div>
-
-            <div class="p-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
-                <div>
-                    <span class="text-[10px] uppercase tracking-wider text-amber-500 font-bold font-mono">LOCATION MANAGER</span>
-                    <h2 class="text-xl font-bold text-white font-mono" id="modal-title">A29-001-01A-01</h2>
-                </div>
-                <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <div class="p-5 space-y-4">
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
-                        <span class="text-slate-500 text-xs block">Zone คลัง</span>
-                        <span class="text-white font-semibold text-sm block mt-0.5" id="modal-zone">Fix-Asset BW4</span>
-                    </div>
-                    <div class="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
-                        <span class="text-slate-500 text-xs block">สถานะปัจจุบัน</span>
-                        <span class="font-bold text-sm block mt-0.5" id="modal-status">ว่าง (สีเขียว)</span>
-                    </div>
-                </div>
-
-                <div class="flex border-b border-slate-800 gap-1">
-                    <button onclick="switchModalTab('putaway')" id="tab-putaway" class="flex-1 py-2 text-center text-sm font-semibold border-b-2 border-amber-500 text-amber-400 transition">
-                        <i data-lucide="download" class="w-4 h-4 inline mr-1"></i> นำเข้าเก็บ (Putaway)
-                    </button>
-                    <button onclick="switchModalTab('issue')" id="tab-issue" class="flex-1 py-2 text-center text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
-                        <i data-lucide="upload" class="w-4 h-4 inline mr-1"></i> เบิกออก (Issue)
-                    </button>
-                    <button onclick="switchModalTab('status')" id="tab-status" class="flex-1 py-2 text-center text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
-                        <i data-lucide="settings" class="w-4 h-4 inline mr-1"></i> เปลี่ยนสถานะช่อง
-                    </button>
-                </div>
-
-                <div id="panel-putaway" class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">เลขทรัพย์สิน / Asset ID <span class="text-rose-400">*</span></label>
-                        <input type="text" id="put-asset" placeholder="ระบุเลข Asset ID หรือสแกนบาร์โค้ด"
-                               class="w-full bg-[#161b24] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500 font-mono">
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-400 mb-1">จำนวน (ชิ้น/กล่อง)</label>
-                            <input type="number" id="put-qty" value="1" min="1"
-                                   class="w-full bg-[#161b24] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500 font-mono">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-400 mb-1">ผู้ทำรายการ</label>
-                            <input type="text" id="put-user" value="Staff Inbound"
-                                   class="w-full bg-[#161b24] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
-                        </div>
-                    </div>
-                    <button onclick="submitPutaway()" class="w-full btn-amber-action py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition">
-                        <i data-lucide="check" class="w-4 h-4"></i> ยืนยันการนำเข้าเก็บ (Putaway)
-                    </button>
-                </div>
-
-                <div id="panel-issue" class="space-y-3 hidden">
-                    <div class="bg-amber-500/10 border border-amber-500/20 p-3 rounded-lg text-xs text-amber-300 space-y-1 font-mono">
-                        <div>Asset ID ปัจจุบัน: <span id="issue-current-asset" class="text-white font-bold">-</span></div>
-                        <div>จำนวนคงเหลือ: <span id="issue-current-qty" class="text-white font-bold">0</span></div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-400 mb-1">จำนวนที่ต้องการเบิก</label>
-                            <input type="number" id="issue-qty" value="1" min="1"
-                                   class="w-full bg-[#161b24] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500 font-mono">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-slate-400 mb-1">ผู้เบิกสินค้า</label>
-                            <input type="text" id="issue-user" value="Staff Issue"
-                                   class="w-full bg-[#161b24] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
-                        </div>
-                    </div>
-                    <button onclick="submitIssue()" class="w-full bg-rose-600 hover:bg-rose-500 border border-rose-400/30 text-white py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition">
-                        <i data-lucide="upload" class="w-4 h-4"></i> ยืนยันการเบิกออก (Issue)
-                    </button>
-                </div>
-
-                <div id="panel-status" class="space-y-3 hidden">
-                    <label class="block text-xs font-medium text-slate-400 mb-1">กำหนดสถานะช่อง</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button onclick="updateSlotStatusDirect('EMPTY')" class="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs font-bold flex flex-col items-center gap-1.5 transition">
-                            <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
-                            ว่าง (สีเขียว)
-                        </button>
-                        <button onclick="updateSlotStatusDirect('OCCUPIED')" class="p-3 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold flex flex-col items-center gap-1.5 transition">
-                            <span class="w-3 h-3 rounded-full bg-rose-400"></span>
-                            ไม่ว่าง (สีแดง)
-                        </button>
-                        <button onclick="updateSlotStatusDirect('DISABLED')" class="p-3 rounded-lg border border-slate-600/30 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex flex-col items-center gap-1.5 transition">
-                            <span class="w-3 h-3 rounded-full bg-slate-500"></span>
-                            งดใช้งาน (สีดำ)
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div id="toast" class="hidden fixed bottom-4 left-4 z-50 bg-zinc-950 border border-amber-500 px-4 py-2.5 rounded-xl shadow-2xl text-xs">
+        <div id="toast-title" class="font-bold text-amber-400">แจ้งเตือน</div>
+        <div id="toast-msg" class="text-zinc-300 mt-0.5"></div>
     </div>
 
-    <!-- TOAST NOTIFICATION -->
-    <div id="toast-notif" class="fixed bottom-4 right-4 z-50 bg-slate-900/95 border border-amber-500/40 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm text-slate-200 hidden transform translate-y-2 transition duration-300 max-w-sm">
-        <div id="toast-icon" class="p-1.5 bg-amber-500/10 rounded-lg text-amber-400">
-            <i data-lucide="info" class="w-4 h-4"></i>
-        </div>
-        <div class="flex-1">
-            <div id="toast-title" class="font-bold text-white text-xs">ระบบแจ้งเตือน</div>
-            <div id="toast-body" class="text-xs text-slate-400">พร้อมใช้งาน</div>
-        </div>
-    </div>
-
-    <!-- JAVASCRIPT LOGIC -->
     <script>
-        // ---------------- SUPABASE CONFIG (ใส่ค่าของคุณหากต้องการซิงก์ Cloud) ----------------
-        const SUPABASE_URL = '';
-        const SUPABASE_ANON_KEY = '';
+        const SUPABASE_URL = 'https://xpxydxpsrxxmnirlhkfk.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_hOEULj_SK5HgHtcmg_egFg_JU5hUh_O';
         let supabaseClient = null;
         if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) {
             supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         }
 
-        // ---------------- CONSTANTS & LAYOUT SPECS ----------------
-        const BAY_WIDTH = 2.3;
-        const LEVEL_HEIGHT = 2.2;
-        const RACK_DEPTH = 1.05;
-        const AISLE_GAP = 3.5;
-        const NUM_BAYS = 56;
-        const NUM_LEVELS = 6;
-        const LOCAL_STORAGE_KEY = 'td_warehouse_3d_locations_v1';
-
-        // ---------------- STATE ----------------
+        const STORAGE_KEY = 'td_warehouse_amber_1678_v1';
         let locationsData = [];
         let filteredLocations = [];
-        let selectedLocationCode = null;
+        let selectedCode = 'A29-001-01A-01';
+        let highlightEmptyOnly = false;
 
-        // Three.js objects
-        let scene, camera, renderer, controls;
-        let raycaster, pointer;
-        let slotMeshes = [];
-        let aisleLabelGroup = null;
-        let locationLabelGroup = null;
-        let showAisleLabels = true;
-        let showLocationLabels = false;
-        let rackMode = 'fill'; // 'fill' | 'wire'
-        let isFirstPerson = false;
-        let isTopView = false;
+        let scene, camera, renderer, controls, raycaster, pointer;
+        let boxMeshes = [];
+        let rackStructureGroup = null;
 
-        // ---------------- THEME MANAGER ----------------
-        function toggleTheme() {
-            const body = document.body;
-            const label = document.getElementById('theme-text');
-            if (body.classList.contains('theme-amber')) {
-                body.classList.remove('theme-amber');
-                body.classList.add('theme-classic');
-                label.textContent = 'ธีม: Classic Dark';
-            } else {
-                body.classList.remove('theme-classic');
-                body.classList.add('theme-amber');
-                label.textContent = 'ธีม: Amber Industrial (แบบที่ 4)';
-            }
-            showToast('สลับธีมเรียบร้อย', label.textContent);
+        function showToast(title, msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.remove('hidden');
+            clearTimeout(window._toastT);
+            window._toastT = setTimeout(() => t.classList.add('hidden'), 3000);
         }
 
-        // ---------------- TOAST HELPER ----------------
-        let toastTimer = null;
-        function showToast(title, body, type = 'info') {
-            const el = document.getElementById('toast-notif');
-            const titleEl = document.getElementById('toast-title');
-            const bodyEl = document.getElementById('toast-body');
-            titleEl.textContent = title;
-            bodyEl.textContent = body;
-            el.classList.remove('hidden', 'translate-y-2');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                el.classList.add('hidden', 'translate-y-2');
-            }, 3200);
-        }
-
-        // ---------------- GENERATE DEFAULT WAREHOUSE LOCATIONS ----------------
-        // A29: Bays 001..056 (Side Odd Left / Even Right), Levels 1..6 (Level 1 split 01A / 01B)
-        // A28: Bays 001..056 (Side Odd Left / Even Right), Levels 1..6 (Level 1 split 01A / 01B)
-        // A27: Odd Bays Only (001, 003, ... up to 56 bays odd-numbered), Levels 1..6 (Level 1 split 01A / 01B)
         function generateDefaultLocations() {
             const list = [];
-            const aisles = ['A29', 'A28', 'A27'];
+            const configs = [
+                { aisle: 'A29', aisleIdx: 0, bays: Array.from({ length: 56 }, (_, i) => i + 1) },
+                { aisle: 'A28', aisleIdx: 1, bays: Array.from({ length: 56 }, (_, i) => i + 1) },
+                { aisle: 'A27', aisleIdx: 2, bays: Array.from({ length: 128 }, (_, i) => i * 2 + 1) }
+            ];
 
-            aisles.forEach((aisle, aisleIdx) => {
-                const bayNumbers = [];
-                if (aisle === 'A27') {
-                    for (let i = 0; i < NUM_BAYS; i++) {
-                        bayNumbers.push(i * 2 + 1); // Odd only: 1, 3, 5, ...
-                    }
-                } else {
-                    for (let b = 1; b <= NUM_BAYS; b++) {
-                        bayNumbers.push(b);
-                    }
-                }
-
-                bayNumbers.forEach((bayNum, bayIndex) => {
+            configs.forEach(cfg => {
+                cfg.bays.forEach((bayNum, bIdx) => {
                     const bayStr = String(bayNum).padStart(3, '0');
                     const side = (bayNum % 2 === 1) ? 'ODD' : 'EVEN';
-                    const zone = `Fix-Asset ${aisle}`;
-
-                    for (let lvl = 1; lvl <= NUM_LEVELS; lvl++) {
+                    for (let lvl = 1; lvl <= 6; lvl++) {
+                        if (cfg.aisle === 'A27' && bIdx === 127 && lvl >= 5) continue;
                         const lvlStr = String(lvl).padStart(2, '0');
                         if (lvl === 1) {
-                            ['01A', '01B'].forEach((slotTag, subIdx) => {
-                                const code = `${aisle}-${bayStr}-${lvlStr}-${slotTag}`;
+                            ['01A', '01B'].forEach((tag, sIdx) => {
                                 list.push({
-                                    code,
-                                    aisle,
-                                    aisleIdx,
+                                    code: `${cfg.aisle}-${bayStr}-${lvlStr}-${tag}`,
+                                    aisle: cfg.aisle,
+                                    aisleIdx: cfg.aisleIdx,
                                     bay: bayNum,
-                                    bayIndex,
-                                    side,
+                                    bayPosIdx: cfg.aisle === 'A27' ? Math.floor(bIdx / 2) : Math.floor((bayNum - 1) / 2),
+                                    side: cfg.aisle === 'A27' ? (bIdx % 2 === 0 ? 'ODD' : 'EVEN') : side,
                                     level: lvl,
-                                    subSlot: slotTag,
-                                    subIdx,
-                                    zone,
+                                    subSlot: tag,
+                                    subIdx: sIdx,
+                                    zone: `Fix-Asset ${cfg.aisle}`,
                                     status: 'EMPTY',
                                     assetId: '',
-                                    qty: 0,
-                                    updatedBy: ''
+                                    qty: 0
                                 });
                             });
                         } else {
-                            const code = `${aisle}-${bayStr}-${lvlStr}-01`;
                             list.push({
-                                code,
-                                aisle,
-                                aisleIdx,
+                                code: `${cfg.aisle}-${bayStr}-${lvlStr}-01`,
+                                aisle: cfg.aisle,
+                                aisleIdx: cfg.aisleIdx,
                                 bay: bayNum,
-                                bayIndex,
-                                side,
+                                bayPosIdx: cfg.aisle === 'A27' ? Math.floor(bIdx / 2) : Math.floor((bayNum - 1) / 2),
+                                side: cfg.aisle === 'A27' ? (bIdx % 2 === 0 ? 'ODD' : 'EVEN') : side,
                                 level: lvl,
                                 subSlot: '01',
                                 subIdx: 0,
-                                zone,
+                                zone: `Fix-Asset ${cfg.aisle}`,
                                 status: 'EMPTY',
                                 assetId: '',
-                                qty: 0,
-                                updatedBy: ''
+                                qty: 0
                             });
                         }
                     }
                 });
             });
-
             return list;
         }
 
-        function loadInitialData() {
-            const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-            if (saved) {
+        function saveLocal() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(locationsData)); } catch (e) {}
+        }
+
+        function loadData() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
                 try {
-                    const parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length === 1678) {
                         locationsData = parsed;
-                        populateZoneFilter();
                         applyFiltersAndRender();
+                        selectLocation(selectedCode);
                         return;
                     }
-                } catch (e) {
-                    console.warn('Failed to parse saved locations:', e);
-                }
+                } catch (e) {}
             }
             locationsData = generateDefaultLocations();
             saveLocal();
-            populateZoneFilter();
             applyFiltersAndRender();
-        }
-
-        function saveLocal() {
-            try {
-                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(locationsData));
-            } catch (e) {
-                console.warn('LocalStorage quota/error:', e);
-            }
+            selectLocation(locationsData[0].code);
         }
 
         async function fetchLocationsFromSupabase() {
             if (!supabaseClient) {
-                loadInitialData();
-                showToast('โหลดข้อมูลสำเร็จ', 'แสดงข้อมูลจากเครื่อง (Local Storage)');
+                loadData();
+                showToast('รีเฟรชสำเร็จ', 'โหลดข้อมูล 1,678 Locations เรียบร้อย');
                 return;
             }
             try {
                 const { data, error } = await supabaseClient.from('warehouse_locations').select('*');
                 if (error) throw error;
-                if (data && data.length > 0) {
-                    const map = new Map(locationsData.map(item => [item.code, item]));
-                    data.forEach(row => {
-                        const code = row.code || row.location_code;
-                        if (code && map.has(code)) {
-                            const existing = map.get(code);
-                            existing.status = row.status || existing.status;
-                            existing.assetId = row.asset_id || row.assetId || '';
-                            existing.qty = Number(row.qty || 0);
-                            existing.zone = row.zone || existing.zone;
+                document.getElementById('sync-text').textContent = 'Supabase Online';
+                if (data && data.length) {
+                    const map = new Map(locationsData.map(i => [i.code, i]));
+                    data.forEach(r => {
+                        const c = r.code || r.location_code;
+                        if (c && map.has(c)) {
+                            const item = map.get(c);
+                            item.status = r.status || item.status;
+                            item.assetId = r.asset_id || '';
+                            item.qty = Number(r.qty || 0);
                         }
                     });
                     saveLocal();
-                    populateZoneFilter();
                     applyFiltersAndRender();
-                    document.getElementById('sync-label').textContent = 'Supabase Online';
-                    showToast('ซิงก์สำเร็จ', 'ดึงข้อมูลล่าสุดจาก Supabase เรียบร้อยแล้ว');
+                    selectLocation(selectedCode);
+                    showToast('ซิงก์สำเร็จ', 'อัปเดตข้อมูลจาก Supabase เรียบร้อย');
                 }
-            } catch (err) {
-                console.error(err);
-                showToast('ซิงก์ไม่สำเร็จ', err.message || 'ตรวจสอบการเชื่อมต่อ Supabase');
+            } catch (e) {
+                document.getElementById('sync-text').textContent = 'Supabase Local Fallback';
+                showToast('ซิงก์ Supabase ไม่สำเร็จ', e.message);
             }
         }
 
-        async function syncRowToSupabase(item) {
+        async function syncRow(item) {
             saveLocal();
             if (!supabaseClient) return;
             try {
@@ -718,81 +466,53 @@
                     asset_id: item.assetId || null,
                     qty: item.qty || 0
                 }, { onConflict: 'code' });
-            } catch (err) {
-                console.warn('Supabase upsert skipped:', err.message);
-            }
+            } catch (e) {}
         }
 
-        // ---------------- EXCEL / CSV UPLOAD HANDLER ----------------
         function handleExcelUpload(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
-
             const reader = new FileReader();
             reader.onload = function (e) {
                 try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
-
-                    if (!rows.length) {
-                        showToast('ไฟล์ว่างเปล่า', 'ไม่พบข้อมูลในไฟล์ที่อัปโหลด');
-                        return;
-                    }
-
-                    const codeMap = new Map(locationsData.map(loc => [loc.code.toUpperCase(), loc]));
-                    let matchedCount = 0;
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                    const map = new Map(locationsData.map(l => [l.code.toUpperCase(), l]));
+                    let updated = 0;
 
                     rows.forEach(row => {
-                        const rawCode = String(
-                            row.Location || row.location || row.Location_Code || row.Code || row.code || Object.values(row)[0] || ''
-                        ).trim().toUpperCase();
+                        const code = String(row.Location || row.location || row.Code || Object.values(row)[0] || '').trim().toUpperCase();
+                        if (!code || !map.has(code)) return;
+                        const target = map.get(code);
+                        const asset = String(row.Asset_ID || row.asset_id || row.Asset || row['Asset ID'] || '').trim();
+                        const qty = Number(row.Qty ?? row.qty ?? row.Quantity ?? (asset ? 1 : 0)) || 0;
+                        const st = String(row.Status || row.status || '').trim().toUpperCase();
 
-                        if (!rawCode || !codeMap.has(rawCode)) return;
-                        const target = codeMap.get(rawCode);
-
-                        const assetVal = String(
-                            row.Asset_ID || row.asset_id || row.Asset || row.asset || row['Asset ID'] || ''
-                        ).trim();
-
-                        const qtyRaw = row.Qty ?? row.qty ?? row.Quantity ?? row.quantity ?? (assetVal ? 1 : 0);
-                        const qtyVal = Number(qtyRaw) || (assetVal ? 1 : 0);
-
-                        const rawStatus = String(row.Status || row.status || '').trim().toUpperCase();
-                        if (rawStatus.includes('DIS') || rawStatus.includes('งด')) {
+                        if (st.includes('DIS') || st.includes('งด')) {
                             target.status = 'DISABLED';
                             target.assetId = '';
                             target.qty = 0;
-                        } else if (rawStatus.includes('OCC') || rawStatus.includes('ไม่ว่าง') || assetVal || qtyVal > 0) {
+                        } else if (st.includes('OCC') || st.includes('ไม่ว่าง') || asset || qty > 0) {
                             target.status = 'OCCUPIED';
-                            target.assetId = assetVal || target.assetId || 'WMS-ITEM';
-                            target.qty = qtyVal > 0 ? qtyVal : 1;
+                            target.assetId = asset || 'WMS-ASSET';
+                            target.qty = qty > 0 ? qty : 1;
                         } else {
                             target.status = 'EMPTY';
                             target.assetId = '';
                             target.qty = 0;
                         }
-
-                        if (row.Zone || row.zone) {
-                            target.zone = String(row.Zone || row.zone).trim();
-                        }
-                        matchedCount++;
+                        updated++;
                     });
 
                     saveLocal();
-                    populateZoneFilter();
                     applyFiltersAndRender();
-
-                    const indicator = document.getElementById('file-indicator');
-                    document.getElementById('file-name-text').textContent = `${file.name} (${matchedCount} ช่อง)`;
-                    indicator.classList.remove('hidden');
-
-                    showToast('นำเข้า WMS สำเร็จ', `อัปเดตข้อมูล ${matchedCount} Location จากไฟล์ ${file.name}`);
+                    selectLocation(selectedCode);
+                    const badge = document.getElementById('file-badge');
+                    badge.textContent = `${file.name} (${updated})`;
+                    badge.classList.remove('hidden');
+                    showToast('นำเข้า WMS สำเร็จ', `อัปเดต ${updated} Locations เรียบร้อย`);
                 } catch (err) {
-                    console.error(err);
-                    showToast('อ่านไฟล์ไม่สำเร็จ', err.message || 'ตรวจสอบรูปแบบไฟล์ .xlsx / .csv');
+                    showToast('นำเข้าไม่สำเร็จ', err.message);
                 } finally {
                     event.target.value = '';
                 }
@@ -800,103 +520,87 @@
             reader.readAsArrayBuffer(file);
         }
 
-        // ---------------- EXPORT CSV & RESET ----------------
         function exportCSV() {
-            const headers = ['Location', 'Aisle', 'Bay', 'Level', 'Zone', 'Status', 'Asset_ID', 'Qty'];
-            const lines = [headers.join(',')];
-            locationsData.forEach(item => {
-                lines.push([
-                    item.code,
-                    item.aisle,
-                    item.bay,
-                    item.level,
-                    `"${item.zone}"`,
-                    item.status,
-                    `"${item.assetId || ''}"`,
-                    item.qty || 0
-                ].join(','));
+            const lines = ['Location,Aisle,Bay,Level,Zone,Status,Asset_ID,Qty'];
+            locationsData.forEach(i => {
+                lines.push(`${i.code},${i.aisle},${i.bay},${i.level},"${i.zone}",${i.status},"${i.assetId || ''}",${i.qty || 0}`);
             });
             const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url;
-            a.download = `td-warehouse-locations-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.href = URL.createObjectURL(blob);
+            a.download = `td-warehouse-amber-${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
-            URL.revokeObjectURL(url);
-            showToast('ส่งออก CSV สำเร็จ', `ดาวน์โหลดข้อมูล ${locationsData.length} รายการ`);
+            showToast('ส่งออก CSV สำเร็จ', `บันทึก ${locationsData.length} รายการ`);
         }
 
         function resetAllLocations() {
-            if (!confirm('ยืนยันรีเซ็ตสถานะ Location ทั้งหมดให้เป็น "ว่าง (EMPTY)"?')) return;
+            if (!confirm('ยืนยันรีเซ็ตข้อมูลคลังทั้งหมดให้ว่าง (1,678 ช่อง)?')) return;
             locationsData = generateDefaultLocations();
             saveLocal();
-            populateZoneFilter();
             applyFiltersAndRender();
-            showToast('รีเซ็ตคลังเรียบร้อย', 'Location ทั้งหมดกลับสู่สถานะว่าง');
-        }
-
-        // ---------------- FILTERS & STATS ----------------
-        function populateZoneFilter() {
-            const select = document.getElementById('filter-zone');
-            const current = select.value;
-            const zones = [...new Set(locationsData.map(d => d.zone).filter(Boolean))];
-            select.innerHTML = '<option value="ALL">ทุก Zone</option>' +
-                zones.map(z => `<option value="${z}">${z}</option>`).join('');
-            if (zones.includes(current)) select.value = current;
-        }
-
-        function updateSummaryCards(list) {
-            const total = list.length;
-            const empty = list.filter(i => i.status === 'EMPTY').length;
-            const occupied = list.filter(i => i.status === 'OCCUPIED').length;
-            const disabled = list.filter(i => i.status === 'DISABLED').length;
-
-            document.getElementById('stat-total').textContent = total.toLocaleString();
-            document.getElementById('stat-empty').textContent = empty.toLocaleString();
-            document.getElementById('stat-occupied').textContent = occupied.toLocaleString();
-            document.getElementById('stat-disabled').textContent = disabled.toLocaleString();
+            selectLocation(locationsData[0].code);
+            showToast('รีเซ็ตคลังเรียบร้อย', 'ช่องทั้งหมดกลับสู่สถานะว่าง');
         }
 
         function applyFiltersAndRender() {
-            const query = document.getElementById('search-input').value.trim().toLowerCase();
+            const q = document.getElementById('search-input').value.trim().toLowerCase();
             const aisle = document.getElementById('filter-aisle').value;
-            const level = document.getElementById('filter-level').value;
-            const zone = document.getElementById('filter-zone').value;
-            const status = document.getElementById('filter-status').value;
+            const lvl = document.getElementById('filter-level').value;
+            const st = document.getElementById('filter-status').value;
             const onlyEmpty = document.getElementById('chk-only-empty').checked;
 
-            filteredLocations = locationsData.filter(item => {
-                if (aisle !== 'ALL' && item.aisle !== aisle) return false;
-                if (level !== 'ALL' && String(item.level) !== level) return false;
-                if (zone !== 'ALL' && item.zone !== zone) return false;
-                if (status !== 'ALL' && item.status !== status) return false;
-                if (onlyEmpty && item.status !== 'EMPTY') return false;
-                if (query) {
-                    const hay = `${item.code} ${item.bay} ${item.assetId} ${item.zone}`.toLowerCase();
-                    if (!hay.includes(query)) return false;
-                }
+            filteredLocations = locationsData.filter(i => {
+                if (aisle !== 'ALL' && i.aisle !== aisle) return false;
+                if (lvl !== 'ALL' && String(i.level) !== lvl) return false;
+                if (st !== 'ALL' && i.status !== st) return false;
+                if (onlyEmpty && i.status !== 'EMPTY') return false;
+                if (q && !`${i.code} ${i.assetId} ${i.zone}`.toLowerCase().includes(q)) return false;
                 return true;
             });
 
-            updateSummaryCards(filteredLocations);
-            rebuild3DScene();
+            document.getElementById('stat-total').textContent = filteredLocations.length.toLocaleString();
+            document.getElementById('stat-empty').textContent = filteredLocations.filter(i => i.status === 'EMPTY').length.toLocaleString();
+            document.getElementById('stat-occupied').textContent = filteredLocations.filter(i => i.status === 'OCCUPIED').length.toLocaleString();
+            document.getElementById('stat-disabled').textContent = filteredLocations.filter(i => i.status === 'DISABLED').length.toLocaleString();
+
+            renderAisleBars();
+            rebuild3DRacks();
         }
 
-        // ---------------- THREE.JS 3D SCENE ----------------
-        function initThreeJS() {
+        function renderAisleBars() {
+            const container = document.getElementById('aisle-bars');
+            container.innerHTML = ['A29', 'A28', 'A27'].map(a => {
+                const sub = locationsData.filter(i => i.aisle === a);
+                const empty = sub.filter(i => i.status === 'EMPTY').length;
+                const pct = sub.length ? Math.round((empty / sub.length) * 100) : 0;
+                return `
+                    <div>
+                        <div class="flex justify-between text-zinc-400 mb-0.5">
+                            <span class="text-amber-400 font-bold">${a}</span>
+                            <span>ว่าง ${empty}/${sub.length} (${pct}%)</span>
+                        </div>
+                        <div class="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                            <div class="h-full bg-amber-500" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function initThree() {
             const container = document.getElementById('canvas-container');
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x090b0f);
-            scene.fog = new THREE.FogExp2(0x090b0f, 0.004);
+            scene.background = new THREE.Color(0x1b1d22);
+            scene.fog = new THREE.FogExp2(0x1b1d22, 0.0045);
 
-            const width = Math.max(container.clientWidth, 400);
-            const height = Math.max(container.clientHeight, 400);
+            const w = Math.max(container.clientWidth, 400);
+            const h = Math.max(container.clientHeight, 400);
 
-            camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 600);
-            camera.position.set(140, 55, 85);
+            camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 500);
+            camera.position.set(-16, 17, 46);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(width, height);
+            renderer.setSize(w, h);
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             container.innerHTML = '';
             container.appendChild(renderer.domElement);
@@ -904,202 +608,324 @@
             controls = new THREE.OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
             controls.dampingFactor = 0.06;
-            controls.target.set(64, 6, 12);
+            controls.target.set(28, 4.5, 14);
 
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
-            scene.add(ambientLight);
+            scene.add(new THREE.AmbientLight(0xfff7ed, 0.72));
+            const keyLight = new THREE.DirectionalLight(0xffedd5, 0.95);
+            keyLight.position.set(30, 65, 45);
+            scene.add(keyLight);
 
-            const dirLight = new THREE.DirectionalLight(0xfff4d6, 0.9);
-            dirLight.position.set(80, 120, 60);
-            scene.add(dirLight);
+            const rimLight = new THREE.DirectionalLight(0xf59e0b, 0.35);
+            rimLight.position.set(-35, 30, -20);
+            scene.add(rimLight);
 
-            const floorGeo = new THREE.PlaneGeometry(320, 220);
-            const floorMat = new THREE.MeshStandardMaterial({
-                color: 0x12161f,
-                roughness: 0.85,
-                metalness: 0.15
-            });
-            const floor = new THREE.Mesh(floorGeo, floorMat);
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(260, 180),
+                new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.9, metalness: 0.08 })
+            );
             floor.rotation.x = -Math.PI / 2;
-            floor.position.set(65, 0, 12);
+            floor.position.set(45, 0, 14);
             scene.add(floor);
 
-            const gridHelper = new THREE.GridHelper(260, 52, 0xd97706, 0x1e2533);
-            gridHelper.position.set(65, 0.02, 12);
-            scene.add(gridHelper);
+            [0, 14, 28].forEach(zCenter => {
+                const lineL = new THREE.Mesh(
+                    new THREE.PlaneGeometry(180, 0.12),
+                    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+                );
+                lineL.rotation.x = -Math.PI / 2;
+                lineL.position.set(45, 0.01, zCenter - 1.55);
+                scene.add(lineL);
+
+                const lineR = lineL.clone();
+                lineR.position.z = zCenter + 1.55;
+                scene.add(lineR);
+            });
 
             raycaster = new THREE.Raycaster();
             pointer = new THREE.Vector2();
 
             renderer.domElement.addEventListener('pointermove', onPointerMove);
+            renderer.domElement.addEventListener('click', onSingleClick);
             renderer.domElement.addEventListener('dblclick', onDoubleClick);
-            window.addEventListener('resize', onWindowResize);
+            window.addEventListener('resize', onResize);
 
             animate();
         }
 
-        function createTextSprite(text, bgColor = '#f59e0b', textColor = '#000000') {
-            const canvas = document.createElement('canvas');
-            canvas.width = 256;
-            canvas.height = 96;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = bgColor;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.strokeStyle = '#000000';
-            ctx.lineWidth = 6;
-            ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
-
-            ctx.fillStyle = textColor;
-            ctx.font = 'bold 42px "JetBrains Mono", monospace';
+        function makeFloorSign(label) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(0, 0, 256, 128);
+            ctx.strokeStyle = '#111317';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(5, 5, 246, 118);
+            ctx.fillStyle = '#111317';
+            ctx.font = 'bold 68px "JetBrains Mono", monospace';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+            ctx.fillText(label, 128, 66);
 
-            const texture = new THREE.CanvasTexture(canvas);
-            const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
-            const sprite = new THREE.Sprite(spriteMat);
-            sprite.scale.set(4.2, 1.6, 1);
-            return sprite;
+            const tex = new THREE.CanvasTexture(c);
+            const mesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.4, 1.2),
+                new THREE.MeshBasicMaterial({ map: tex })
+            );
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.rotation.z = -Math.PI / 2;
+            return mesh;
         }
 
-        function getStatusColorHex(status) {
-            if (status === 'OCCUPIED') return 0xef4444;
-            if (status === 'DISABLED') return 0x374151;
-            return 0x10b981;
-        }
-
-        function rebuild3DScene() {
+        function rebuild3DRacks() {
             if (!scene) return;
 
-            slotMeshes.forEach(m => scene.remove(m));
-            slotMeshes = [];
+            boxMeshes.forEach(m => scene.remove(m));
+            boxMeshes = [];
+            if (rackStructureGroup) scene.remove(rackStructureGroup);
+            rackStructureGroup = new THREE.Group();
 
-            if (aisleLabelGroup) scene.remove(aisleLabelGroup);
-            if (locationLabelGroup) scene.remove(locationLabelGroup);
+            const bayW = 2.3;
+            const lvlH = 1.65;
+            const rackD = 1.1;
+            const xStep = bayW + 0.08;
 
-            aisleLabelGroup = new THREE.Group();
-            locationLabelGroup = new THREE.Group();
-            aisleLabelGroup.visible = showAisleLabels;
-            locationLabelGroup.visible = showLocationLabels;
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x3f444e, metalness: 0.6, roughness: 0.4 });
+            const beamMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.35, roughness: 0.45 });
 
-            const xStep = BAY_WIDTH + 0.35;
+            ['A29', 'A28', 'A27'].forEach((aisle, aIdx) => {
+                const zCenter = aIdx * 14;
+                const sign = makeFloorSign(aisle);
+                sign.position.set(-2.5, 0.02, zCenter);
+                rackStructureGroup.add(sign);
+
+                const numCols = aisle === 'A27' ? 64 : 28;
+                const totalLen = numCols * xStep;
+                const totalH = 6 * lvlH;
+
+                [-2.35, 2.35].forEach(zSide => {
+                    for (let l = 0; l <= 6; l++) {
+                        const beam = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 0.1, rackD + 0.06), beamMat);
+                        beam.position.set(totalLen / 2 - bayW / 2, l * lvlH + 0.05, zCenter + zSide);
+                        rackStructureGroup.add(beam);
+                    }
+                    for (let c = 0; c <= numCols; c++) {
+                        const xP = c * xStep - bayW / 2;
+                        [-rackD / 2, rackD / 2].forEach(dz => {
+                            const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, totalH, 0.09), postMat);
+                            post.position.set(xP, totalH / 2, zCenter + zSide + dz);
+                            rackStructureGroup.add(post);
+                        });
+                    }
+                });
+            });
+
+            scene.add(rackStructureGroup);
 
             filteredLocations.forEach(item => {
-                // Odd bays on left (-), Even bays on right (+) relative to aisle centerline
-                const sideOffset = (item.side === 'ODD') ? -(RACK_DEPTH * 0.75 + AISLE_GAP * 0.5) : (RACK_DEPTH * 0.75 + AISLE_GAP * 0.5);
-                const zPos = item.aisleIdx * 16 + sideOffset;
-                const xPos = item.bayIndex * xStep;
+                const zCenter = item.aisleIdx * 14;
+                const zPos = zCenter + (item.side === 'ODD' ? -2.35 : 2.35);
+                const xBase = item.bayPosIdx * xStep;
 
-                let slotWidth = BAY_WIDTH - 0.15;
-                let xOffset = 0;
+                let boxW = bayW - 0.34;
+                let xOff = 0;
                 if (item.level === 1 && item.subSlot) {
-                    slotWidth = (BAY_WIDTH - 0.25) / 2;
-                    xOffset = (item.subIdx === 0) ? -(slotWidth / 2 + 0.05) : (slotWidth / 2 + 0.05);
+                    boxW = (bayW - 0.44) / 2;
+                    xOff = item.subIdx === 0 ? -(boxW / 2 + 0.06) : (boxW / 2 + 0.06);
                 }
 
-                const slotHeight = LEVEL_HEIGHT - 0.25;
-                const yPos = (item.level - 1) * LEVEL_HEIGHT + slotHeight / 2 + 0.12;
+                const boxH = lvlH - 0.36;
+                const yPos = (item.level - 1) * lvlH + boxH / 2 + 0.14;
 
-                const isWire = (rackMode === 'wire' && item.status !== 'EMPTY');
-                const colorHex = getStatusColorHex(item.status);
+                let color = 0x16a34a;
+                if (item.status === 'OCCUPIED') color = 0xdc2626;
+                if (item.status === 'DISABLED') color = 0x3f3f46;
 
-                const geo = new THREE.BoxGeometry(slotWidth, slotHeight, RACK_DEPTH);
-                const mat = new THREE.MeshStandardMaterial({
-                    color: colorHex,
-                    roughness: 0.4,
-                    metalness: 0.15,
-                    transparent: isWire,
-                    opacity: isWire ? 0.15 : 0.92,
-                    wireframe: false
-                });
+                const faded = highlightEmptyOnly && item.status !== 'EMPTY';
+                const isSelected = item.code === selectedCode;
 
-                const mesh = new THREE.Mesh(geo, mat);
-                mesh.position.set(xPos + xOffset, yPos, zPos);
-                mesh.userData = { locationCode: item.code };
-
+                const mesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(boxW, boxH, rackD - 0.16),
+                    new THREE.MeshStandardMaterial({
+                        color: isSelected ? 0xfbbf24 : color,
+                        roughness: 0.48,
+                        metalness: 0.12,
+                        transparent: faded,
+                        opacity: faded ? 0.14 : 0.96
+                    })
+                );
+                mesh.position.set(xBase + xOff, yPos, zPos);
+                mesh.userData = { code: item.code };
                 scene.add(mesh);
-                slotMeshes.push(mesh);
-
-                if (showLocationLabels && item.bayIndex % 4 === 0 && item.level <= 2) {
-                    const locSprite = createTextSprite(item.code, '#1e293b', '#fbbf24');
-                    locSprite.scale.set(3.2, 1.1, 1);
-                    locSprite.position.set(xPos + xOffset, yPos + slotHeight * 0.7, zPos);
-                    locationLabelGroup.add(locSprite);
-                }
+                boxMeshes.push(mesh);
             });
-
-            // Aisle markers every 8 bays
-            ['A29', 'A28', 'A27'].forEach((aisle, idx) => {
-                for (let b = 0; b < NUM_BAYS; b += 8) {
-                    const sprite = createTextSprite(`${aisle} #${String(b + 1).padStart(3, '0')}`, '#f59e0b', '#000000');
-                    sprite.position.set(b * xStep, 14.5, idx * 16);
-                    aisleLabelGroup.add(sprite);
-                }
-            });
-
-            scene.add(aisleLabelGroup);
-            scene.add(locationLabelGroup);
         }
 
-        function onPointerMove(event) {
+        function onPointerMove(e) {
             const rect = renderer.domElement.getBoundingClientRect();
-            pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-            pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
+            pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
             raycaster.setFromCamera(pointer, camera);
-            const hits = raycaster.intersectObjects(slotMeshes);
-            const tooltip = document.getElementById('tooltip');
+            const hits = raycaster.intersectObjects(boxMeshes);
+            const tip = document.getElementById('tooltip');
 
             if (hits.length > 0) {
-                const code = hits[0].object.userData.locationCode;
-                const item = locationsData.find(d => d.code === code);
+                const item = locationsData.find(d => d.code === hits[0].object.userData.code);
                 if (item) {
                     document.getElementById('tip-loc').textContent = item.code;
                     document.getElementById('tip-zone').textContent = item.zone;
-                    const statusEl = document.getElementById('tip-status');
-                    if (item.status === 'OCCUPIED') {
-                        statusEl.textContent = 'ไม่ว่าง (สีแดง)';
-                        statusEl.className = 'font-bold text-rose-400';
-                    } else if (item.status === 'DISABLED') {
-                        statusEl.textContent = 'งดใช้งาน (สีดำ)';
-                        statusEl.className = 'font-bold text-slate-400';
-                    } else {
-                        statusEl.textContent = 'ว่าง (สีเขียว)';
-                        statusEl.className = 'font-bold text-emerald-400';
-                    }
+                    const stEl = document.getElementById('tip-status');
+                    stEl.textContent = item.status === 'OCCUPIED' ? 'ไม่ว่าง (แดง)' : item.status === 'DISABLED' ? 'งดใช้งาน (ดำ)' : 'ว่าง (เขียว)';
+                    stEl.className = item.status === 'OCCUPIED' ? 'font-bold text-rose-400' : item.status === 'DISABLED' ? 'font-bold text-zinc-400' : 'font-bold text-emerald-400';
                     document.getElementById('tip-asset').textContent = item.assetId || '-';
-                    document.getElementById('tip-qty').textContent = item.qty || 0;
-
-                    tooltip.style.left = `${event.clientX - rect.left + 14}px`;
-                    tooltip.style.top = `${event.clientY - rect.top + 14}px`;
-                    tooltip.classList.remove('hidden');
+                    tip.style.left = `${e.clientX - rect.left + 12}px`;
+                    tip.style.top = `${e.clientY - rect.top + 12}px`;
+                    tip.classList.remove('hidden');
                     return;
                 }
             }
-            tooltip.classList.add('hidden');
+            tip.classList.add('hidden');
         }
 
-        function onDoubleClick(event) {
+        function onSingleClick(e) {
             const rect = renderer.domElement.getBoundingClientRect();
-            pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-            pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
+            pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
             raycaster.setFromCamera(pointer, camera);
-            const hits = raycaster.intersectObjects(slotMeshes);
+            const hits = raycaster.intersectObjects(boxMeshes);
             if (hits.length > 0) {
-                const code = hits[0].object.userData.locationCode;
-                openActionModal(code);
+                selectLocation(hits[0].object.userData.code);
             }
         }
 
-        function onWindowResize() {
-            const container = document.getElementById('canvas-container');
-            if (!container || !renderer || !camera) return;
-            const w = Math.max(container.clientWidth, 300);
-            const h = Math.max(container.clientHeight, 300);
-            camera.aspect = w / h;
+        function onDoubleClick(e) {
+            onSingleClick(e);
+            document.getElementById('quick-asset').focus();
+        }
+
+        function selectLocation(code) {
+            const item = locationsData.find(d => d.code === code);
+            if (!item) return;
+            selectedCode = code;
+
+            document.getElementById('insp-code').textContent = item.code;
+            document.getElementById('insp-aisle-bay').textContent = `${item.aisle} / Bay ${String(item.bay).padStart(3, '0')}`;
+            document.getElementById('insp-level-slot').textContent = `Level ${item.level} (${item.subSlot})`;
+            document.getElementById('insp-zone').textContent = item.zone;
+            document.getElementById('insp-asset').textContent = item.assetId || '-';
+            document.getElementById('insp-qty').textContent = item.qty || 0;
+            document.getElementById('quick-status-select').value = item.status;
+
+            const badge = document.getElementById('insp-badge');
+            if (item.status === 'OCCUPIED') {
+                badge.textContent = 'ไม่ว่าง';
+                badge.className = 'px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40';
+            } else if (item.status === 'DISABLED') {
+                badge.textContent = 'งดใช้งาน';
+                badge.className = 'px-2 py-0.5 rounded text-xs font-bold bg-zinc-700/50 text-zinc-300 border border-zinc-600';
+            } else {
+                badge.textContent = 'ว่าง';
+                badge.className = 'px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+            }
+
+            rebuild3DRacks();
+        }
+
+        async function quickPutaway() {
+            const item = locationsData.find(d => d.code === selectedCode);
+            if (!item) return;
+            const asset = document.getElementById('quick-asset').value.trim();
+            const qty = Math.max(1, Number(document.getElementById('quick-qty').value) || 1);
+            if (!asset) {
+                showToast('กรุณากรอก Asset ID', 'ระบุรหัสทรัพย์สินก่อนกด Putaway');
+                return;
+            }
+            item.status = 'OCCUPIED';
+            item.assetId = asset;
+            item.qty = (item.qty || 0) + qty;
+            document.getElementById('quick-asset').value = '';
+            await syncRow(item);
+            applyFiltersAndRender();
+            selectLocation(item.code);
+            showToast('Putaway สำเร็จ', `จัดเก็บ ${asset} ลง ${item.code}`);
+        }
+
+        async function quickIssue() {
+            const item = locationsData.find(d => d.code === selectedCode);
+            if (!item) return;
+            const qty = Math.max(1, Number(document.getElementById('quick-qty').value) || 1);
+            const remain = (item.qty || 0) - qty;
+            if (remain <= 0) {
+                item.status = 'EMPTY';
+                item.assetId = '';
+                item.qty = 0;
+            } else {
+                item.qty = remain;
+            }
+            await syncRow(item);
+            applyFiltersAndRender();
+            selectLocation(item.code);
+            showToast('Issue สำเร็จ', `เบิกออกจาก ${item.code} เรียบร้อย`);
+        }
+
+        async function setSelectedStatusDirect(newStatus) {
+            const item = locationsData.find(d => d.code === selectedCode);
+            if (!item) return;
+            item.status = newStatus;
+            if (newStatus !== 'OCCUPIED') {
+                item.assetId = '';
+                item.qty = 0;
+            } else if (!item.qty) {
+                item.qty = 1;
+                item.assetId = item.assetId || 'OCCUPIED-SLOT';
+            }
+            await syncRow(item);
+            applyFiltersAndRender();
+            selectLocation(item.code);
+            showToast('เปลี่ยนสถานะสำเร็จ', `${item.code} -> ${newStatus}`);
+        }
+
+        function setCameraPreset(mode) {
+            if (mode === 'hero') {
+                camera.position.set(-16, 17, 46);
+                controls.target.set(28, 4.5, 14);
+            } else if (mode === 'a29') {
+                camera.position.set(-6, 3.8, 0);
+                controls.target.set(25, 3.2, 0);
+            } else if (mode === 'a28') {
+                camera.position.set(-6, 3.8, 14);
+                controls.target.set(25, 3.2, 14);
+            } else if (mode === 'a27') {
+                camera.position.set(-6, 3.8, 28);
+                controls.target.set(25, 3.2, 28);
+            } else if (mode === 'top') {
+                camera.position.set(35, 68, 14);
+                controls.target.set(35, 0, 14);
+            }
+            controls.update();
+        }
+
+        function moveCam(dir) {
+            const step = 3;
+            if (dir === 'up') { camera.position.x += step; controls.target.x += step; }
+            if (dir === 'down') { camera.position.x -= step; controls.target.x -= step; }
+            if (dir === 'left') { camera.position.z -= step; controls.target.z -= step; }
+            if (dir === 'right') { camera.position.z += step; controls.target.z += step; }
+            controls.update();
+        }
+
+        function toggleHighlightEmpty() {
+            highlightEmptyOnly = !highlightEmptyOnly;
+            rebuild3DRacks();
+        }
+
+        function onResize() {
+            const c = document.getElementById('canvas-container');
+            if (!c || !renderer || !camera) return;
+            camera.aspect = c.clientWidth / c.clientHeight;
             camera.updateProjectionMatrix();
-            renderer.setSize(w, h);
+            renderer.setSize(c.clientWidth, c.clientHeight);
         }
 
         function animate() {
@@ -1108,213 +934,11 @@
             if (renderer && scene && camera) renderer.render(scene, camera);
         }
 
-        // ---------------- CAMERA & VIEW CONTROLS ----------------
-        function setCameraPreset(preset) {
-            isFirstPerson = false;
-            isTopView = false;
-            if (preset === 'all') {
-                camera.position.set(140, 55, 85);
-                controls.target.set(64, 6, 12);
-            } else if (preset === 'a29') {
-                camera.position.set(10, 4, 0);
-                controls.target.set(45, 3, 0);
-            } else if (preset === 'a28') {
-                camera.position.set(10, 4, 16);
-                controls.target.set(45, 3, 16);
-            } else if (preset === 'split') {
-                camera.position.set(8, 2.2, -3.2);
-                controls.target.set(2, 1.1, -1.8);
-            }
-            controls.update();
-        }
-
-        function toggleFirstPerson() {
-            isFirstPerson = !isFirstPerson;
-            if (isFirstPerson) {
-                camera.position.set(6, 2.5, 0);
-                controls.target.set(25, 2.5, 0);
-                controls.update();
-                showToast('มุมมอง First-Person', 'ใช้ปุ่มลูกศร ← ↑ ↓ → เพื่อเดินสำรวจทางเดิน');
-            }
-        }
-
-        function toggleTopView() {
-            isTopView = !isTopView;
-            const wrapper = document.getElementById('view-wrapper');
-            if (isTopView) {
-                camera.position.set(65, 130, 12);
-                controls.target.set(65, 0, 12);
-                wrapper.classList.add('fixed', 'inset-4', 'z-40');
-            } else {
-                wrapper.classList.remove('fixed', 'inset-4', 'z-40');
-                setCameraPreset('all');
-            }
-            controls.update();
-            setTimeout(onWindowResize, 80);
-        }
-
-        function moveFP(dir) {
-            const step = 3.5;
-            if (dir === 'up') {
-                camera.position.x += step;
-                controls.target.x += step;
-            } else if (dir === 'down') {
-                camera.position.x -= step;
-                controls.target.x -= step;
-            } else if (dir === 'left') {
-                camera.position.z -= step;
-                controls.target.z -= step;
-            } else if (dir === 'right') {
-                camera.position.z += step;
-                controls.target.z += step;
-            }
-            controls.update();
-        }
-
-        function toggleRackMode(mode) {
-            rackMode = mode;
-            const fillBtn = document.getElementById('btn-mode-fill');
-            const wireBtn = document.getElementById('btn-mode-wire');
-            if (mode === 'fill') {
-                fillBtn.className = 'px-2 py-1 text-[11px] rounded bg-amber-500 text-black font-bold transition';
-                wireBtn.className = 'px-2 py-1 text-[11px] rounded hover:bg-slate-800 text-slate-400 transition';
-            } else {
-                wireBtn.className = 'px-2 py-1 text-[11px] rounded bg-amber-500 text-black font-bold transition';
-                fillBtn.className = 'px-2 py-1 text-[11px] rounded hover:bg-slate-800 text-slate-400 transition';
-            }
-            rebuild3DScene();
-        }
-
-        function toggleAisleLabels() {
-            showAisleLabels = !showAisleLabels;
-            if (aisleLabelGroup) aisleLabelGroup.visible = showAisleLabels;
-        }
-
-        function toggleLocationLabels() {
-            showLocationLabels = !showLocationLabels;
-            rebuild3DScene();
-        }
-
-        // ---------------- MODAL PUTAWAY / ISSUE / STATUS ----------------
-        function openActionModal(code) {
-            const item = locationsData.find(d => d.code === code);
-            if (!item) return;
-            selectedLocationCode = code;
-
-            document.getElementById('modal-title').textContent = item.code;
-            document.getElementById('modal-zone').textContent = item.zone;
-
-            const statusEl = document.getElementById('modal-status');
-            if (item.status === 'OCCUPIED') {
-                statusEl.textContent = 'ไม่ว่าง (สีแดง)';
-                statusEl.className = 'font-bold text-sm block mt-0.5 text-rose-400';
-            } else if (item.status === 'DISABLED') {
-                statusEl.textContent = 'งดใช้งาน (สีดำ)';
-                statusEl.className = 'font-bold text-sm block mt-0.5 text-slate-400';
-            } else {
-                statusEl.textContent = 'ว่าง (สีเขียว)';
-                statusEl.className = 'font-bold text-sm block mt-0.5 text-emerald-400';
-            }
-
-            document.getElementById('put-asset').value = '';
-            document.getElementById('put-qty').value = 1;
-            document.getElementById('issue-current-asset').textContent = item.assetId || '-';
-            document.getElementById('issue-current-qty').textContent = item.qty || 0;
-            document.getElementById('issue-qty').value = 1;
-
-            switchModalTab('putaway');
-            document.getElementById('action-modal').classList.remove('hidden');
-        }
-
-        function closeModal() {
-            document.getElementById('action-modal').classList.add('hidden');
-            selectedLocationCode = null;
-        }
-
-        function switchModalTab(tab) {
-            ['putaway', 'issue', 'status'].forEach(t => {
-                document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
-                const btn = document.getElementById(`tab-${t}`);
-                if (t === tab) {
-                    btn.className = 'flex-1 py-2 text-center text-sm font-semibold border-b-2 border-amber-500 text-amber-400 transition';
-                } else {
-                    btn.className = 'flex-1 py-2 text-center text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
-                }
-            });
-        }
-
-        async function submitPutaway() {
-            const item = locationsData.find(d => d.code === selectedLocationCode);
-            if (!item) return;
-
-            const assetId = document.getElementById('put-asset').value.trim();
-            const qty = Math.max(1, Number(document.getElementById('put-qty').value) || 1);
-            const user = document.getElementById('put-user').value.trim() || 'Staff Inbound';
-
-            if (!assetId) {
-                showToast('กรุณาระบุ Asset ID', 'ต้องกรอกเลขทรัพย์สินก่อนยืนยัน Putaway');
-                return;
-            }
-
-            item.status = 'OCCUPIED';
-            item.assetId = assetId;
-            item.qty = (item.qty || 0) + qty;
-            item.updatedBy = user;
-
-            await syncRowToSupabase(item);
-            applyFiltersAndRender();
-            closeModal();
-            showToast('Putaway สำเร็จ', `บันทึก ${assetId} ลงช่อง ${item.code}`);
-        }
-
-        async function submitIssue() {
-            const item = locationsData.find(d => d.code === selectedLocationCode);
-            if (!item) return;
-
-            const issueQty = Math.max(1, Number(document.getElementById('issue-qty').value) || 1);
-            const remaining = (item.qty || 0) - issueQty;
-
-            if (remaining <= 0) {
-                item.status = 'EMPTY';
-                item.assetId = '';
-                item.qty = 0;
-            } else {
-                item.qty = remaining;
-            }
-
-            await syncRowToSupabase(item);
-            applyFiltersAndRender();
-            closeModal();
-            showToast('Issue สำเร็จ', `อัปเดตช่อง ${item.code} เรียบร้อยแล้ว`);
-        }
-
-        async function updateSlotStatusDirect(newStatus) {
-            const item = locationsData.find(d => d.code === selectedLocationCode);
-            if (!item) return;
-
-            item.status = newStatus;
-            if (newStatus === 'EMPTY' || newStatus === 'DISABLED') {
-                item.assetId = '';
-                item.qty = 0;
-            } else if (!item.qty) {
-                item.qty = 1;
-                item.assetId = item.assetId || 'MANUAL-LOCK';
-            }
-
-            await syncRowToSupabase(item);
-            applyFiltersAndRender();
-            closeModal();
-            showToast('เปลี่ยนสถานะสำเร็จ', `${item.code} -> ${newStatus}`);
-        }
-
-        // ---------------- BOOTSTRAP ----------------
         window.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
-            initThreeJS();
-            loadInitialData();
-            if (supabaseClient) {
-                fetchLocationsFromSupabase();
-            }
+            initThree();
+            loadData();
+            if (supabaseClient) fetchLocationsFromSupabase();
         });
     </script>
 </body>
