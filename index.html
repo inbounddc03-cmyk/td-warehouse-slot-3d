@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Putaway & Location Checker 3D - Amber Industrial</title>
+    <title>Putaway & Location Checker 3D - Amber Industrial Shift</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -79,14 +79,14 @@
             <div>
                 <div class="flex items-center gap-2 flex-wrap">
                     <h1 class="text-lg font-bold text-white tracking-tight">Putaway &amp; Location Checker</h1>
-                    <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-amber-500 text-black">AMBER INDUSTRIAL 3D</span>
+                    <span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-amber-500 text-black">AMBER INDUSTRIAL SHIFT</span>
                     <span id="sync-badge" class="px-2 py-0.5 text-[11px] font-mono rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                         <span id="sync-text">Supabase Connected</span>
                     </span>
                     <span id="file-badge" class="hidden px-2 py-0.5 text-[11px] font-mono rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/40"></span>
                 </div>
-                <p class="text-xs text-slate-400">Aisle A29–A27 • Level 1 Split (01A/01B) • A27 Odd Bays • 1,678 Locations</p>
+                <p class="text-xs text-slate-400">Aisle A29–A27 • 1,678 Locations (A29: 392 • A28: 392 • A27: 894) • 6 Levels • Split 01A/01B</p>
             </div>
         </div>
 
@@ -161,9 +161,9 @@
 
                 <select id="filter-aisle" onchange="applyFiltersAndRender()" class="bg-[#101216] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none">
                     <option value="ALL">ทุก Aisle (A29, A28, A27)</option>
-                    <option value="A29">Aisle A29</option>
-                    <option value="A28">Aisle A28</option>
-                    <option value="A27">Aisle A27</option>
+                    <option value="A29">Aisle A29 (392)</option>
+                    <option value="A28">Aisle A28 (392)</option>
+                    <option value="A27">Aisle A27 (894)</option>
                 </select>
 
                 <select id="filter-level" onchange="applyFiltersAndRender()" class="bg-[#101216] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none">
@@ -322,21 +322,12 @@
             supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         }
 
-        const STORAGE_KEY = 'td_warehouse_amber_layout_v2';
+        // ใช้ key ใหม่ v3 เพื่อล้าง layout ที่เพี้ยนก่อนหน้าออกจากเครื่องอัตโนมัติ
+        const STORAGE_KEY = 'td_warehouse_original_layout_amber_v3';
         let locationsData = [];
         let filteredLocations = [];
         let selectedCode = 'A29-001-01A-01';
         let highlightEmptyOnly = false;
-
-        // ผังระยะห่างที่ปรับให้สัดส่วน Aisle และช่อง Location ดูโปร่งและเป็นสัดส่วนสมจริงขึ้น
-        const RACK_SPEC = {
-            bayWidth: 2.3,
-            bayGap: 0.35,
-            levelHeight: 1.55,
-            rackDepth: 1.05,
-            aisleZSpacing: 22,      // ระยะห่างระหว่างแถวทางเดิน A29 / A28 / A27
-            sideOffsetFromAisle: 3.4 // ระยะห่างจากกึ่งกลางทางเดินไปยังฝั่งคี่ (-) และฝั่งคู่ (+)
-        };
 
         let scene, camera, renderer, controls, raycaster, pointer;
         let boxMeshes = [];
@@ -351,65 +342,55 @@
             window._toastT = setTimeout(() => t.classList.add('hidden'), 3000);
         }
 
-        // สร้าง Location ครบ 1,678 ช่อง โดยจัดกลุ่ม Bay ให้ความยาวแถวสัดส่วนสมดุลกันทั้ง 3 Aisle
-        function generateDefaultLocations() {
+        // สร้างโครงสร้าง Location ครบ 1,678 ช่อง ตามสัดส่วนเดิม:
+        // A29: 56 bays * 7 slots/bay = 392 locations
+        // A28: 56 bays * 7 slots/bay = 392 locations
+        // A27: odd bays (1..255) = 894 locations -> รวม 1,678 locations พอดี
+        function generateOriginalSpecLocations() {
             const list = [];
-            const configs = [
-                { aisle: 'A29', aisleIdx: 0, bays: Array.from({ length: 56 }, (_, i) => i + 1) },          // 56 bays -> 392 slots
-                { aisle: 'A28', aisleIdx: 1, bays: Array.from({ length: 56 }, (_, i) => i + 1) },          // 56 bays -> 392 slots
-                { aisle: 'A27', aisleIdx: 2, bays: Array.from({ length: 128 }, (_, i) => i * 2 + 1) }     // 894 slots (รวม 1,678)
-            ];
 
-            configs.forEach(cfg => {
-                const colsPerSide = cfg.aisle === 'A27' ? 32 : 28;
-                cfg.bays.forEach((bayNum, bIdx) => {
+            const addAisleBays = (aisle, aisleIdx, bayNumbers, maxTotalSlotsForAisle = null) => {
+                let countInAisle = 0;
+                bayNumbers.forEach((bayNum, bIdx) => {
                     const bayStr = String(bayNum).padStart(3, '0');
-                    const side = (cfg.aisle === 'A27') ? (bIdx % 2 === 0 ? 'ODD' : 'EVEN') : ((bayNum % 2 === 1) ? 'ODD' : 'EVEN');
-                    const colIdx = (cfg.aisle === 'A27') ? Math.floor(bIdx / 2) : Math.floor((bayNum - 1) / 2);
+                    const side = (bayNum % 2 === 1) ? 'ODD' : 'EVEN';
+                    const colIdx = Math.floor(bIdx / 2);
 
                     for (let lvl = 1; lvl <= 6; lvl++) {
-                        if (cfg.aisle === 'A27' && bIdx === 127 && lvl >= 5) continue;
                         const lvlStr = String(lvl).padStart(2, '0');
-                        if (lvl === 1) {
-                            ['01A', '01B'].forEach((tag, sIdx) => {
-                                list.push({
-                                    code: `${cfg.aisle}-${bayStr}-${lvlStr}-${tag}`,
-                                    aisle: cfg.aisle,
-                                    aisleIdx: cfg.aisleIdx,
-                                    bay: bayNum,
-                                    colIdx,
-                                    colsPerSide,
-                                    side,
-                                    level: lvl,
-                                    subSlot: tag,
-                                    subIdx: sIdx,
-                                    zone: `Fix-Asset ${cfg.aisle}`,
-                                    status: 'EMPTY',
-                                    assetId: '',
-                                    qty: 0
-                                });
-                            });
-                        } else {
+                        const subTags = (lvl === 1) ? ['01A', '01B'] : ['01'];
+
+                        subTags.forEach((tag, sIdx) => {
+                            if (maxTotalSlotsForAisle !== null && countInAisle >= maxTotalSlotsForAisle) return;
                             list.push({
-                                code: `${cfg.aisle}-${bayStr}-${lvlStr}-01`,
-                                aisle: cfg.aisle,
-                                aisleIdx: cfg.aisleIdx,
+                                code: `${aisle}-${bayStr}-${lvlStr}-${tag}`,
+                                aisle,
+                                aisleIdx,
                                 bay: bayNum,
+                                bIdx,
                                 colIdx,
-                                colsPerSide,
                                 side,
                                 level: lvl,
-                                subSlot: '01',
-                                subIdx: 0,
-                                zone: `Fix-Asset ${cfg.aisle}`,
+                                subSlot: tag,
+                                subIdx: sIdx,
+                                zone: `Fix-Asset ${aisle}`,
                                 status: 'EMPTY',
                                 assetId: '',
                                 qty: 0
                             });
-                        }
+                            countInAisle++;
+                        });
                     }
                 });
-            });
+            };
+
+            const bays56 = Array.from({ length: 56 }, (_, i) => i + 1);
+            const oddBaysA27 = Array.from({ length: 128 }, (_, i) => i * 2 + 1);
+
+            addAisleBays('A29', 0, bays56, 392);
+            addAisleBays('A28', 1, bays56, 392);
+            addAisleBays('A27', 2, oddBaysA27, 894);
+
             return list;
         }
 
@@ -430,7 +411,7 @@
                     }
                 } catch (e) {}
             }
-            locationsData = generateDefaultLocations();
+            locationsData = generateOriginalSpecLocations();
             saveLocal();
             applyFiltersAndRender();
             selectLocation(locationsData[0].code);
@@ -551,7 +532,7 @@
 
         function resetAllLocations() {
             if (!confirm('ยืนยันรีเซ็ตข้อมูลคลังทั้งหมดให้ว่าง (1,678 ช่อง)?')) return;
-            locationsData = generateDefaultLocations();
+            locationsData = generateOriginalSpecLocations();
             saveLocal();
             applyFiltersAndRender();
             selectLocation(locationsData[0].code);
@@ -613,7 +594,7 @@
             const h = Math.max(container.clientHeight, 400);
 
             camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 600);
-            camera.position.set(-18, 22, 68);
+            camera.position.set(-16, 20, 62);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(w, h);
@@ -624,7 +605,7 @@
             controls = new THREE.OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
             controls.dampingFactor = 0.06;
-            controls.target.set(34, 4, 22);
+            controls.target.set(30, 4, 18);
 
             scene.add(new THREE.AmbientLight(0xfff7ed, 0.75));
             const keyLight = new THREE.DirectionalLight(0xffedd5, 0.9);
@@ -635,25 +616,23 @@
             rimLight.position.set(-30, 30, -25);
             scene.add(rimLight);
 
-            // Concrete Floor + Clear Aisle Lanes
             const floor = new THREE.Mesh(
-                new THREE.PlaneGeometry(300, 220),
+                new THREE.PlaneGeometry(320, 240),
                 new THREE.MeshStandardMaterial({ color: 0x22252c, roughness: 0.9, metalness: 0.08 })
             );
             floor.rotation.x = -Math.PI / 2;
-            floor.position.set(55, 0, 22);
+            floor.position.set(55, 0, 18);
             scene.add(floor);
 
-            [0, 1, 2].forEach(aIdx => {
-                const zCenter = aIdx * RACK_SPEC.aisleZSpacing;
+            [0, 18, 36].forEach(zCenter => {
                 const laneMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.55 });
-                const lineL = new THREE.Mesh(new THREE.PlaneGeometry(110, 0.14), laneMat);
+                const lineL = new THREE.Mesh(new THREE.PlaneGeometry(120, 0.14), laneMat);
                 lineL.rotation.x = -Math.PI / 2;
-                lineL.position.set(36, 0.01, zCenter - 2.1);
+                lineL.position.set(35, 0.01, zCenter - 1.8);
                 scene.add(lineL);
 
                 const lineR = lineL.clone();
-                lineR.position.z = zCenter + 2.1;
+                lineR.position.z = zCenter + 1.8;
                 scene.add(lineR);
             });
 
@@ -686,7 +665,7 @@
 
             const tex = new THREE.CanvasTexture(c);
             const mesh = new THREE.Mesh(
-                new THREE.PlaneGeometry(3.2, 1.6),
+                new THREE.PlaneGeometry(3.0, 1.5),
                 new THREE.MeshBasicMaterial({ map: tex })
             );
             mesh.rotation.x = -Math.PI / 2;
@@ -694,6 +673,7 @@
             return mesh;
         }
 
+        // วาดการจัดเรียง Aisle และ Location กลับตามสเปกเดิม (28 คอลัมน์ต่อฝั่ง x 3 Aisle, Level 1 แบ่ง 01A/01B)
         function rebuild3DRacks() {
             if (!scene) return;
 
@@ -702,35 +682,36 @@
             if (rackStructureGroup) scene.remove(rackStructureGroup);
             rackStructureGroup = new THREE.Group();
 
-            const { bayWidth, bayGap, levelHeight, rackDepth, aisleZSpacing, sideOffsetFromAisle } = RACK_SPEC;
-            const xStep = bayWidth + bayGap;
+            const bayW = 2.3;
+            const bayGap = 0.25;
+            const lvlH = 1.65;
+            const rackD = 1.05;
+            const xStep = bayW + bayGap;
+            const aisleZStep = 18;
+            const sideOffset = 2.85;
+            const colsPerAisle = 28;
 
             const postMat = new THREE.MeshStandardMaterial({ color: 0x474d59, metalness: 0.6, roughness: 0.4 });
             const beamMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.35, roughness: 0.45 });
 
-            // สร้างโครงชั้นวางตามความยาวจริงของแต่ละ Aisle (สมมาตรทั้ง 3 แถว)
-            [
-                { aisle: 'A29', aisleIdx: 0, cols: 28 },
-                { aisle: 'A28', aisleIdx: 1, cols: 28 },
-                { aisle: 'A27', aisleIdx: 2, cols: 32 }
-            ].forEach(cfg => {
-                const zCenter = cfg.aisleIdx * aisleZSpacing;
-                const sign = makeFloorSign(cfg.aisle);
-                sign.position.set(-3.2, 0.02, zCenter);
+            ['A29', 'A28', 'A27'].forEach((aisle, aIdx) => {
+                const zCenter = aIdx * aisleZStep;
+                const sign = makeFloorSign(aisle);
+                sign.position.set(-2.8, 0.02, zCenter);
                 rackStructureGroup.add(sign);
 
-                const totalLen = cfg.cols * xStep;
-                const totalH = 6 * levelHeight;
+                const totalLen = colsPerAisle * xStep;
+                const totalH = 6 * lvlH;
 
-                [-sideOffsetFromAisle, sideOffsetFromAisle].forEach(zSide => {
+                [-sideOffset, sideOffset].forEach(zSide => {
                     for (let l = 0; l <= 6; l++) {
-                        const beam = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 0.1, rackDepth + 0.06), beamMat);
-                        beam.position.set(totalLen / 2 - bayWidth / 2, l * levelHeight + 0.05, zCenter + zSide);
+                        const beam = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 0.1, rackD + 0.06), beamMat);
+                        beam.position.set(totalLen / 2 - bayW / 2, l * lvlH + 0.05, zCenter + zSide);
                         rackStructureGroup.add(beam);
                     }
-                    for (let c = 0; c <= cfg.cols; c++) {
-                        const xP = c * xStep - bayWidth / 2;
-                        [-rackDepth / 2, rackDepth / 2].forEach(dz => {
+                    for (let c = 0; c <= colsPerAisle; c++) {
+                        const xP = c * xStep - bayW / 2;
+                        [-rackD / 2, rackD / 2].forEach(dz => {
                             const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, totalH, 0.09), postMat);
                             post.position.set(xP, totalH / 2, zCenter + zSide + dz);
                             rackStructureGroup.add(post);
@@ -741,21 +722,21 @@
 
             scene.add(rackStructureGroup);
 
-            // วาดกล่อง Location ลงบนแต่ละ Bay และ Level
             filteredLocations.forEach(item => {
-                const zCenter = item.aisleIdx * aisleZSpacing;
-                const zPos = zCenter + (item.side === 'ODD' ? -sideOffsetFromAisle : sideOffsetFromAisle);
-                const xBase = item.colIdx * xStep;
+                const zCenter = item.aisleIdx * aisleZStep;
+                const zPos = zCenter + (item.side === 'ODD' ? -sideOffset : sideOffset);
+                const visualCol = item.colIdx % colsPerAisle;
+                const xBase = visualCol * xStep;
 
-                let boxW = bayWidth - 0.38;
+                let boxW = bayW - 0.36;
                 let xOff = 0;
                 if (item.level === 1 && item.subSlot) {
-                    boxW = (bayWidth - 0.5) / 2;
-                    xOff = item.subIdx === 0 ? -(boxW / 2 + 0.07) : (boxW / 2 + 0.07);
+                    boxW = (bayW - 0.48) / 2;
+                    xOff = item.subIdx === 0 ? -(boxW / 2 + 0.06) : (boxW / 2 + 0.06);
                 }
 
-                const boxH = levelHeight - 0.36;
-                const yPos = (item.level - 1) * levelHeight + boxH / 2 + 0.14;
+                const boxH = lvlH - 0.36;
+                const yPos = (item.level - 1) * lvlH + boxH / 2 + 0.14;
 
                 let color = 0x16a34a;
                 if (item.status === 'OCCUPIED') color = 0xdc2626;
@@ -765,7 +746,7 @@
                 const isSelected = item.code === selectedCode;
 
                 const mesh = new THREE.Mesh(
-                    new THREE.BoxGeometry(boxW, boxH, rackDepth - 0.18),
+                    new THREE.BoxGeometry(boxW, boxH, rackD - 0.16),
                     new THREE.MeshStandardMaterial({
                         color: isSelected ? 0xfbbf24 : color,
                         roughness: 0.48,
@@ -907,26 +888,26 @@
 
         function setCameraPreset(mode) {
             if (mode === 'hero') {
-                camera.position.set(-18, 22, 68);
-                controls.target.set(34, 4, 22);
+                camera.position.set(-16, 20, 62);
+                controls.target.set(30, 4, 18);
             } else if (mode === 'a29') {
-                camera.position.set(-7, 4.2, 0);
-                controls.target.set(28, 3.2, 0);
+                camera.position.set(-6, 4.0, 0);
+                controls.target.set(25, 3.2, 0);
             } else if (mode === 'a28') {
-                camera.position.set(-7, 4.2, RACK_SPEC.aisleZSpacing);
-                controls.target.set(28, 3.2, RACK_SPEC.aisleZSpacing);
+                camera.position.set(-6, 4.0, 18);
+                controls.target.set(25, 3.2, 18);
             } else if (mode === 'a27') {
-                camera.position.set(-7, 4.2, RACK_SPEC.aisleZSpacing * 2);
-                controls.target.set(28, 3.2, RACK_SPEC.aisleZSpacing * 2);
+                camera.position.set(-6, 4.0, 36);
+                controls.target.set(25, 3.2, 36);
             } else if (mode === 'top') {
-                camera.position.set(36, 85, 22);
-                controls.target.set(36, 0, 22);
+                camera.position.set(32, 75, 18);
+                controls.target.set(32, 0, 18);
             }
             controls.update();
         }
 
         function moveCam(dir) {
-            const step = 3.5;
+            const step = 3;
             if (dir === 'up') { camera.position.x += step; controls.target.x += step; }
             if (dir === 'down') { camera.position.x -= step; controls.target.x -= step; }
             if (dir === 'left') { camera.position.z -= step; controls.target.z -= step; }
