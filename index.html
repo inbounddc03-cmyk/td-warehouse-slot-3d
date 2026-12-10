@@ -81,7 +81,6 @@
             z-index: 50 !important;
             margin: 0 !important;
         }
-        /* Subtle custom scrollbar */
         ::-webkit-scrollbar {
             width: 8px;
             height: 8px;
@@ -287,7 +286,7 @@
                 </div>
             </div>
 
-            <!-- First-Person Walk HUD Bar (Visible when First-Person mode is active) -->
+            <!-- First-Person Walk HUD Bar -->
             <div id="firstPersonHud" class="hidden absolute top-14 left-3 right-3 sm:right-auto bg-zinc-950/90 backdrop-blur-md border border-amber-500/40 rounded-2xl px-3.5 py-2.5 text-xs z-10 shadow-xl flex flex-wrap items-center gap-2.5">
                 <span class="inline-flex items-center gap-1.5 font-bold text-amber-300">
                     <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
@@ -506,6 +505,27 @@
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
             : null;
 
+        let allLocations = [];
+        let filteredLocations = [];
+        let onlyAvailableFilter = false;
+        let currentViewMode = '3d';
+        let activeModalLocId = null;
+
+        // 3D state
+        let scene3d, camera3d, renderer3d, controls3d, raycaster3d, mouse3d;
+        let rackGroup3d, slotGroup3d, labelGroup3d;
+        let slotMeshes3d = [];
+        let solidMode3d = false;
+        let highlightEmpty3d = false;
+        let showBayLabels3d = true;
+        let showLocLabels3d = false;
+        let firstPersonMode = false;
+        let fpEyeHeight = 1.65;
+        let fpYaw = Math.PI / 2;
+        let fpPitch = 0;
+        let isPointerDragging3d = false;
+        let pointerDownPos3d = { x: 0, y: 0 };
+
         function setCloudStatusBadge(state, detailText = '') {
             const badge = document.getElementById('cloudStatusBadge');
             if (!badge) return;
@@ -538,6 +558,806 @@
                 updated_at: new Date().toISOString()
             };
         }
+
+        function generateWarehouseLocations() {
+            const items = [];
+            let seqCounter = 1;
+            const zones = ['Fix-Asset BW4', 'IT-BW1', 'IT-BW4', 'STC', 'Fix-Asset BW1'];
+
+            const addAisle = (aisle, maxBay, oddOnly, targetCount) => {
+                for (let b = 1; b <= maxBay; b++) {
+                    if (oddOnly && b % 2 === 0) continue;
+                    const bayStr = String(b).padStart(3, '0');
+                    const zone = zones[(b + aisle.charCodeAt(2)) % zones.length];
+
+                    for (let lvl = 1; lvl <= 6; lvl++) {
+                        if (items.length >= targetCount && aisle !== 'A27') break;
+                        const lvlStr = String(lvl).padStart(2, '0');
+                        if (lvl === 1) {
+                            ['01A', '01B'].forEach((sub, idx) => {
+                                items.push({
+                                    id: `${aisle}-${bayStr}-${lvlStr}-${sub}`,
+                                    code: `${aisle}-${bayStr}-${lvlStr}-${sub}`,
+                                    aisle,
+                                    bay: b,
+                                    levelNum: lvl,
+                                    subLevel: idx === 0 ? 'A' : 'B',
+                                    seq: seqCounter++,
+                                    zone,
+                                    maxCap: 1,
+                                    currentQty: 0,
+                                    assetId: '',
+                                    locStatus: 'Active'
+                                });
+                            });
+                        } else {
+                            items.push({
+                                id: `${aisle}-${bayStr}-${lvlStr}-01`,
+                                code: `${aisle}-${bayStr}-${lvlStr}-01`,
+                                aisle,
+                                bay: b,
+                                levelNum: lvl,
+                                subLevel: 'A',
+                                seq: seqCounter++,
+                                zone,
+                                maxCap: 1,
+                                currentQty: 0,
+                                assetId: '',
+                                locStatus: 'Active'
+                            });
+                        }
+                    }
+                }
+            };
+
+            addAisle('A29', 56, false, 392);
+            const a29Items = items.slice(0, 392);
+            items.length = 0;
+            items.push(...a29Items);
+
+            const a28Items = [];
+            for (let b = 1; b <= 56; b++) {
+                const bayStr = String(b).padStart(3, '0');
+                const zone = zones[(b + 1) % zones.length];
+                for (let lvl = 1; lvl <= 6; lvl++) {
+                    const lvlStr = String(lvl).padStart(2, '0');
+                    if (lvl === 1) {
+                        ['01A', '01B'].forEach((sub, idx) => {
+                            if (a28Items.length < 392) {
+                                a28Items.push({
+                                    id: `A28-${bayStr}-${lvlStr}-${sub}`,
+                                    code: `A28-${bayStr}-${lvlStr}-${sub}`,
+                                    aisle: 'A28',
+                                    bay: b,
+                                    levelNum: lvl,
+                                    subLevel: idx === 0 ? 'A' : 'B',
+                                    seq: seqCounter++,
+                                    zone,
+                                    maxCap: 1,
+                                    currentQty: 0,
+                                    assetId: '',
+                                    locStatus: 'Active'
+                                });
+                            }
+                        });
+                    } else if (a28Items.length < 392) {
+                        a28Items.push({
+                            id: `A28-${bayStr}-${lvlStr}-01`,
+                            code: `A28-${bayStr}-${lvlStr}-01`,
+                            aisle: 'A28',
+                            bay: b,
+                            levelNum: lvl,
+                            subLevel: 'A',
+                            seq: seqCounter++,
+                            zone,
+                            maxCap: 1,
+                            currentQty: 0,
+                            assetId: '',
+                            locStatus: 'Active'
+                        });
+                    }
+                }
+            }
+
+            const a27Items = [];
+            for (let b = 1; b <= 255; b += 2) {
+                const bayStr = String(b).padStart(3, '0');
+                const zone = zones[(b + 2) % zones.length];
+                for (let lvl = 1; lvl <= 6; lvl++) {
+                    const lvlStr = String(lvl).padStart(2, '0');
+                    if (lvl === 1) {
+                        ['01A', '01B'].forEach((sub, idx) => {
+                            if (a27Items.length < 894) {
+                                a27Items.push({
+                                    id: `A27-${bayStr}-${lvlStr}-${sub}`,
+                                    code: `A27-${bayStr}-${lvlStr}-${sub}`,
+                                    aisle: 'A27',
+                                    bay: b,
+                                    levelNum: lvl,
+                                    subLevel: idx === 0 ? 'A' : 'B',
+                                    seq: seqCounter++,
+                                    zone,
+                                    maxCap: 1,
+                                    currentQty: 0,
+                                    assetId: '',
+                                    locStatus: 'Active'
+                                });
+                            }
+                        });
+                    } else if (a27Items.length < 894) {
+                        a27Items.push({
+                            id: `A27-${bayStr}-${lvlStr}-01`,
+                            code: `A27-${bayStr}-${lvlStr}-01`,
+                            aisle: 'A27',
+                            bay: b,
+                            levelNum: lvl,
+                            subLevel: 'A',
+                            seq: seqCounter++,
+                            zone,
+                            maxCap: 1,
+                            currentQty: 0,
+                            assetId: '',
+                            locStatus: 'Active'
+                        });
+                    }
+                }
+            }
+
+            return [...a29Items, ...a28Items, ...a27Items];
+        }
+
+        function getEffectiveStatus(loc) {
+            if (loc.locStatus === 'Disabled') return 'UNAVAILABLE';
+            if ((Number(loc.currentQty) || 0) > 0 || (loc.assetId && String(loc.assetId).trim() !== '')) return 'OCCUPIED';
+            return 'EMPTY';
+        }
+
+        function saveLocalCache() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(allLocations));
+            } catch (err) {}
+        }
+
+        function loadInitialData() {
+            try {
+                const cached = localStorage.getItem(STORAGE_KEY);
+                if (cached) {
+                    const parsed = JSON.parse(cached);
+                    if (Array.isArray(parsed) && parsed.length === 1678) {
+                        allLocations = parsed;
+                        handleFilterChange();
+                        return;
+                    }
+                }
+            } catch (err) {}
+            allLocations = generateWarehouseLocations();
+            saveLocalCache();
+            handleFilterChange();
+        }
+
+        async function refreshFromSupabase() {
+            if (!supabaseClient) {
+                setCloudStatusBadge('offline');
+                return;
+            }
+            setCloudStatusBadge('syncing');
+            try {
+                const { data, error } = await supabaseClient.from('warehouse_locations').select('*');
+                if (error) throw error;
+                if (Array.isArray(data) && data.length > 0) {
+                    const mapByCode = new Map(allLocations.map(l => [l.code, l]));
+                    data.forEach(row => {
+                        const target = mapByCode.get(row.code);
+                        if (target) {
+                            target.zone = row.zone || target.zone;
+                            target.maxCap = Number(row.max_cap ?? target.maxCap ?? 1);
+                            target.currentQty = Number(row.current_qty ?? 0);
+                            target.assetId = row.asset_id || '';
+                            target.locStatus = row.loc_status || 'Active';
+                        }
+                    });
+                    saveLocalCache();
+                    handleFilterChange();
+                }
+                setCloudStatusBadge('connected', 'Supabase Online');
+            } catch (err) {
+                setCloudStatusBadge('offline', 'Supabase Local Mode');
+            }
+        }
+
+        async function syncSingleLocationToSupabase(loc) {
+            saveLocalCache();
+            if (!supabaseClient) return;
+            try {
+                await supabaseClient.from('warehouse_locations').upsert(mapLocToDbRow(loc), { onConflict: 'code' });
+                setCloudStatusBadge('connected', 'Supabase Online');
+            } catch (err) {
+                setCloudStatusBadge('offline', 'Supabase Local Mode');
+            }
+        }
+
+        function handleImportWmsFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                    const mapByCode = new Map(allLocations.map(l => [l.code.toUpperCase(), l]));
+                    let matched = 0;
+
+                    rows.forEach(r => {
+                        const rawCode = String(r.Location || r.location || r.Location_Code || r.Code || Object.values(r)[0] || '').trim().toUpperCase();
+                        const loc = mapByCode.get(rawCode);
+                        if (!loc) return;
+                        const asset = String(r.Asset_ID || r.asset_id || r.Asset || r['Asset ID'] || '').trim();
+                        const qty = Number(r.Qty ?? r.qty ?? r.Quantity ?? (asset ? 1 : 0)) || 0;
+                        const statusText = String(r.Status || r.status || '').trim().toUpperCase();
+
+                        if (statusText.includes('DIS') || statusText.includes('งด')) {
+                            loc.locStatus = 'Disabled';
+                            loc.currentQty = 0;
+                            loc.assetId = '';
+                        } else if (statusText.includes('OCC') || statusText.includes('ไม่ว่าง') || qty > 0 || asset) {
+                            loc.locStatus = 'Active';
+                            loc.currentQty = qty > 0 ? qty : 1;
+                            loc.assetId = asset || 'WMS-ITEM';
+                        } else {
+                            loc.locStatus = 'Active';
+                            loc.currentQty = 0;
+                            loc.assetId = '';
+                        }
+                        matched++;
+                    });
+
+                    saveLocalCache();
+                    handleFilterChange();
+                    const badge = document.getElementById('wmsSyncBadge');
+                    if (badge) badge.textContent = `นำเข้าแล้ว (${matched} ช่อง)`;
+                    const banner = document.getElementById('wmsImportBanner');
+                    const bannerText = document.getElementById('wmsImportSummaryText');
+                    if (banner && bannerText) {
+                        bannerText.textContent = `นำเข้าไฟล์ "${file.name}" สำเร็จ — อัปเดต ${matched} Locations`;
+                        banner.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    alert('ไม่สามารถอ่านไฟล์ WMS ได้: ' + err.message);
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function exportLocationsCsv() {
+            const header = 'Location,Aisle,Bay,Level,Zone,Current_Qty,Max_Cap,Asset_ID,Status';
+            const lines = allLocations.map(l =>
+                `${l.code},${l.aisle},${l.bay},${l.levelNum},"${l.zone}",${l.currentQty},${l.maxCap},"${l.assetId || ''}",${getEffectiveStatus(l)}`
+            );
+            const blob = new Blob(['\uFEFF' + [header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `td-warehouse-locations-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetWarehouseData() {
+            if (!confirm('ยืนยันรีเซ็ตข้อมูลคลังทั้งหมดกลับเป็นค่าเริ่มต้น (1,678 ช่อง)?')) return;
+            allLocations = generateWarehouseLocations();
+            saveLocalCache();
+            handleFilterChange();
+        }
+
+        function toggleOnlyAvailable() {
+            onlyAvailableFilter = !onlyAvailableFilter;
+            const btn = document.getElementById('btnOnlyAvailable');
+            if (btn) {
+                if (onlyAvailableFilter) {
+                    btn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition flex items-center gap-1.5 bg-amber-500 text-zinc-950 border-amber-400';
+                } else {
+                    btn.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition flex items-center gap-1.5 bg-zinc-900 border-amber-500/30 text-amber-300 hover:bg-zinc-800';
+                }
+            }
+            handleFilterChange();
+        }
+
+        function handleFilterChange() {
+            const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+            const aisle = document.getElementById('filterAisle')?.value || 'ALL';
+            const level = document.getElementById('filterLevel')?.value || 'ALL';
+            const zone = document.getElementById('filterZone')?.value || 'ALL';
+            const status = document.getElementById('filterStatus')?.value || 'ALL';
+
+            filteredLocations = allLocations.filter(loc => {
+                if (aisle !== 'ALL' && loc.aisle !== aisle) return false;
+                if (level !== 'ALL' && String(loc.levelNum) !== level) return false;
+                if (zone !== 'ALL' && loc.zone !== zone) return false;
+                const eff = getEffectiveStatus(loc);
+                if (status !== 'ALL' && eff !== status) return false;
+                if (onlyAvailableFilter && eff !== 'EMPTY') return false;
+                if (q) {
+                    const hay = `${loc.code} ${loc.aisle} ${loc.bay} ${loc.zone} ${loc.assetId || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            renderKpiCards();
+            renderGridTable();
+            rebuild3dSlots();
+        }
+
+        function renderKpiCards() {
+            const container = document.getElementById('kpiSummaryContainer');
+            if (!container) return;
+            const total = filteredLocations.length;
+            const emptyCount = filteredLocations.filter(l => getEffectiveStatus(l) === 'EMPTY').length;
+            const occupiedCount = filteredLocations.filter(l => getEffectiveStatus(l) === 'OCCUPIED').length;
+            const unavailCount = filteredLocations.filter(l => getEffectiveStatus(l) === 'UNAVAILABLE').length;
+
+            container.innerHTML = `
+                <div class="amber-panel rounded-2xl p-3.5 border-t-2 border-t-amber-500 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] font-semibold text-amber-300/90">Locations ทั้งหมด</div>
+                        <div class="font-industrial text-xl sm:text-2xl font-bold text-white mt-0.5">${total.toLocaleString()}</div>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                        <i data-lucide="layers" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="amber-panel rounded-2xl p-3.5 border-t-2 border-t-emerald-500 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] font-semibold text-emerald-300">ว่าง (พร้อมเก็บ)</div>
+                        <div class="font-industrial text-xl sm:text-2xl font-bold text-emerald-400 mt-0.5">${emptyCount.toLocaleString()}</div>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="amber-panel rounded-2xl p-3.5 border-t-2 border-t-rose-500 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] font-semibold text-rose-300">ไม่ว่าง (มีสต๊อก)</div>
+                        <div class="font-industrial text-xl sm:text-2xl font-bold text-rose-400 mt-0.5">${occupiedCount.toLocaleString()}</div>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                        <i data-lucide="package" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="amber-panel rounded-2xl p-3.5 border-t-2 border-t-zinc-500 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] font-semibold text-zinc-400">งดใช้งาน</div>
+                        <div class="font-industrial text-xl sm:text-2xl font-bold text-zinc-300 mt-0.5">${unavailCount.toLocaleString()}</div>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-400">
+                        <i data-lucide="ban" class="w-4 h-4"></i>
+                    </div>
+                </div>
+            `;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderGridTable() {
+            const tbody = document.getElementById('gridTableBody');
+            const label = document.getElementById('gridCountLabel');
+            if (!tbody) return;
+            if (label) label.textContent = filteredLocations.length.toLocaleString();
+
+            const slice = filteredLocations.slice(0, 250);
+            tbody.innerHTML = slice.map(loc => {
+                const eff = getEffectiveStatus(loc);
+                const badgeHtml = eff === 'EMPTY'
+                    ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">ว่าง</span>'
+                    : eff === 'OCCUPIED'
+                        ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">ไม่ว่าง</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-zinc-800 text-zinc-400 border border-zinc-700">งดใช้งาน</span>';
+
+                return `
+                    <tr onclick="openPutawayModal('${loc.id}')" class="hover:bg-amber-500/5 cursor-pointer transition">
+                        <td class="py-2.5 px-3.5 font-mono font-semibold text-amber-300">${loc.code}</td>
+                        <td class="py-2.5 px-3.5 text-zinc-200">${loc.aisle} / Bay ${String(loc.bay).padStart(3, '0')}</td>
+                        <td class="py-2.5 px-3.5 text-zinc-300">Lv.${loc.levelNum}${loc.levelNum === 1 ? ' (' + loc.subLevel + ')' : ''}</td>
+                        <td class="py-2.5 px-3.5 text-zinc-300">${loc.zone}</td>
+                        <td class="py-2.5 px-3.5 text-center font-mono">${loc.currentQty} / ${loc.maxCap}</td>
+                        <td class="py-2.5 px-3.5 font-mono text-xs text-zinc-300">${loc.assetId || '-'}</td>
+                        <td class="py-2.5 px-3.5">${badgeHtml}</td>
+                        <td class="py-2.5 px-3.5 text-right">
+                            <button onclick="event.stopPropagation(); openPutawayModal('${loc.id}');" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-zinc-950 border border-amber-500/35 text-xs font-semibold transition">
+                                จัดการ
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function switchViewMode(mode) {
+            currentViewMode = mode;
+            const sec3d = document.getElementById('view3dSection');
+            const secGrid = document.getElementById('viewGridSection');
+            const btn3d = document.getElementById('btnView3d');
+            const btnGrid = document.getElementById('btnViewGrid');
+
+            if (mode === '3d') {
+                sec3d?.classList.remove('hidden');
+                secGrid?.classList.add('hidden');
+                if (btn3d) btn3d.className = 'amber-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5';
+                if (btnGrid) btnGrid.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-zinc-300 hover:text-amber-300';
+                setTimeout(resize3dRenderer, 50);
+            } else {
+                sec3d?.classList.add('hidden');
+                secGrid?.classList.remove('hidden');
+                if (btnGrid) btnGrid.className = 'amber-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5';
+                if (btn3d) btn3d.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-zinc-300 hover:text-amber-300';
+            }
+        }
+
+        function openPutawayModal(locId) {
+            const loc = allLocations.find(l => l.id === locId);
+            if (!loc) return;
+            activeModalLocId = locId;
+            const eff = getEffectiveStatus(loc);
+
+            document.getElementById('modalLocCode').textContent = loc.code;
+            document.getElementById('modalLocMeta').textContent = `${loc.aisle} • Bay ${String(loc.bay).padStart(3, '0')} • Level ${loc.levelNum} • ${loc.zone}`;
+            document.getElementById('modalCurrentStatus').textContent = eff === 'EMPTY' ? 'ว่าง (สีเขียว)' : eff === 'OCCUPIED' ? 'ไม่ว่าง (สีแดง)' : 'งดใช้งาน (สีดำ)';
+            document.getElementById('modalCapacityText').textContent = `${loc.currentQty} / ${loc.maxCap}`;
+            document.getElementById('modalCurrentAsset').textContent = loc.assetId || '-';
+            document.getElementById('modalAssetInput').value = loc.assetId || '';
+            document.getElementById('modalQtyInput').value = '1';
+            document.getElementById('modalLocStatusSelect').value = loc.locStatus || 'Active';
+            document.getElementById('modalFeedback').classList.add('hidden');
+            document.getElementById('putawayModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closePutawayModal() {
+            activeModalLocId = null;
+            document.getElementById('putawayModal').classList.add('hidden');
+        }
+
+        function showModalFeedback(msg, isError = false) {
+            const fb = document.getElementById('modalFeedback');
+            if (!fb) return;
+            fb.textContent = msg;
+            fb.className = isError
+                ? 'p-3 rounded-xl text-xs font-medium bg-rose-950/80 text-rose-200 border border-rose-500/40'
+                : 'p-3 rounded-xl text-xs font-medium bg-emerald-950/80 text-emerald-200 border border-emerald-500/40';
+            fb.classList.remove('hidden');
+        }
+
+        async function performPutaway() {
+            const loc = allLocations.find(l => l.id === activeModalLocId);
+            if (!loc) return;
+            const qty = Math.max(1, Number(document.getElementById('modalQtyInput').value) || 1);
+            const asset = (document.getElementById('modalAssetInput').value || '').trim();
+            loc.locStatus = 'Active';
+            loc.currentQty = (Number(loc.currentQty) || 0) + qty;
+            if (asset) loc.assetId = asset;
+            await syncSingleLocationToSupabase(loc);
+            handleFilterChange();
+            openPutawayModal(loc.id);
+            showModalFeedback(`นำเข้าเก็บ +${qty} สำเร็จ`);
+        }
+
+        async function performIssue() {
+            const loc = allLocations.find(l => l.id === activeModalLocId);
+            if (!loc) return;
+            const qty = Math.max(1, Number(document.getElementById('modalQtyInput').value) || 1);
+            const nextQty = Math.max(0, (Number(loc.currentQty) || 0) - qty);
+            loc.currentQty = nextQty;
+            if (nextQty === 0) loc.assetId = '';
+            await syncSingleLocationToSupabase(loc);
+            handleFilterChange();
+            openPutawayModal(loc.id);
+            showModalFeedback(`เบิกออก -${qty} สำเร็จ`);
+        }
+
+        async function saveLocationStatusOnly() {
+            const loc = allLocations.find(l => l.id === activeModalLocId);
+            if (!loc) return;
+            const st = document.getElementById('modalLocStatusSelect').value;
+            const asset = (document.getElementById('modalAssetInput').value || '').trim();
+            loc.locStatus = st;
+            loc.assetId = asset;
+            if (st === 'Disabled') loc.currentQty = 0;
+            await syncSingleLocationToSupabase(loc);
+            handleFilterChange();
+            openPutawayModal(loc.id);
+            showModalFeedback('อัปเดตสถานะช่องเรียบร้อย');
+        }
+
+        // --- 3D Warehouse Scene ---
+        function getAisleZ(aisle) {
+            if (aisle === 'A29') return 0;
+            if (aisle === 'A28') return 14;
+            return 28;
+        }
+
+        function getBayX(bay, aisle) {
+            const idx = aisle === 'A27' ? Math.floor((bay - 1) / 2) : (bay - 1);
+            return idx * 2.4;
+        }
+
+        function getSlotWorldPos(loc) {
+            const baseX = getBayX(loc.bay, loc.aisle);
+            const aisleZ = getAisleZ(loc.aisle);
+            const sideOffset = (loc.bay % 2 === 1) ? -2.2 : 2.2;
+            const yBase = (loc.levelNum - 1) * 2.2;
+            let yPos = yBase + 1.1;
+            let h = 1.9;
+            if (loc.levelNum === 1) {
+                h = 0.9;
+                yPos = loc.subLevel === 'A' ? 0.55 : 1.65;
+            }
+            return { x: baseX, y: yPos, z: aisleZ + sideOffset, w: 2.05, h, d: 0.9 };
+        }
+
+        function init3dScene() {
+            const host = document.getElementById('canvas3dContainer');
+            if (!host || !window.THREE) return;
+
+            scene3d = new THREE.Scene();
+            scene3d.background = new THREE.Color(0x16181d);
+            scene3d.fog = new THREE.FogExp2(0x16181d, 0.004);
+
+            const w = Math.max(host.clientWidth, 400);
+            const h = Math.max(host.clientHeight, 400);
+
+            camera3d = new THREE.PerspectiveCamera(45, w / h, 0.1, 500);
+            camera3d.position.set(-14, 18, 48);
+
+            renderer3d = new THREE.WebGLRenderer({ antialias: true });
+            renderer3d.setSize(w, h);
+            renderer3d.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            host.innerHTML = '';
+            host.appendChild(renderer3d.domElement);
+
+            controls3d = new THREE.OrbitControls(camera3d, renderer3d.domElement);
+            controls3d.enableDamping = true;
+            controls3d.dampingFactor = 0.06;
+            controls3d.target.set(28, 5, 14);
+
+            scene3d.add(new THREE.AmbientLight(0xfff7ed, 0.72));
+            const dirLight = new THREE.DirectionalLight(0xffedd5, 0.9);
+            dirLight.position.set(30, 60, 40);
+            scene3d.add(dirLight);
+
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(240, 160),
+                new THREE.MeshStandardMaterial({ color: 0x22252c, roughness: 0.88 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(55, 0, 14);
+            scene3d.add(floor);
+
+            rackGroup3d = new THREE.Group();
+            slotGroup3d = new THREE.Group();
+            labelGroup3d = new THREE.Group();
+            scene3d.add(rackGroup3d, slotGroup3d, labelGroup3d);
+
+            buildRackFrames3d();
+            rebuild3dSlots();
+
+            raycaster3d = new THREE.Raycaster();
+            mouse3d = new THREE.Vector2();
+
+            renderer3d.domElement.addEventListener('pointerdown', e => {
+                isPointerDragging3d = false;
+                pointerDownPos3d = { x: e.clientX, y: e.clientY };
+            });
+            renderer3d.domElement.addEventListener('pointermove', onPointerMove3d);
+            renderer3d.domElement.addEventListener('pointerup', e => {
+                const dist = Math.hypot(e.clientX - pointerDownPos3d.x, e.clientY - pointerDownPos3d.y);
+                if (dist > 5) isPointerDragging3d = true;
+            });
+            renderer3d.domElement.addEventListener('dblclick', onDoubleClick3d);
+            window.addEventListener('resize', resize3dRenderer);
+
+            animate3d();
+        }
+
+        function buildRackFrames3d() {
+            if (!rackGroup3d) return;
+            rackGroup3d.clear();
+            const postMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 });
+            const beamMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.35, roughness: 0.45 });
+
+            ['A29', 'A28', 'A27'].forEach(aisle => {
+                const zCenter = getAisleZ(aisle);
+                const maxBay = aisle === 'A27' ? 255 : 56;
+                const cols = aisle === 'A27' ? 128 : 56;
+                const totalLen = cols * 2.4;
+                const totalH = 6 * 2.2;
+
+                [-2.2, 2.2].forEach(zSide => {
+                    for (let l = 0; l <= 6; l++) {
+                        const beam = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 0.09, 1.05), beamMat);
+                        beam.position.set(totalLen / 2 - 1.2, l * 2.2 + 0.04, zCenter + zSide);
+                        rackGroup3d.add(beam);
+                    }
+                    for (let c = 0; c <= cols; c++) {
+                        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, totalH, 0.08), postMat);
+                        post.position.set(c * 2.4 - 1.2, totalH / 2, zCenter + zSide);
+                        rackGroup3d.add(post);
+                    }
+                });
+            });
+        }
+
+        function rebuild3dSlots() {
+            if (!slotGroup3d) return;
+            slotGroup3d.clear();
+            slotMeshes3d = [];
+
+            filteredLocations.forEach(loc => {
+                const pos = getSlotWorldPos(loc);
+                const eff = getEffectiveStatus(loc);
+                let hex = 0x10b981;
+                if (eff === 'OCCUPIED') hex = 0xf43f5e;
+                if (eff === 'UNAVAILABLE') hex = 0x09090b;
+
+                const dimmed = highlightEmpty3d && eff !== 'EMPTY';
+                const mat = new THREE.MeshStandardMaterial({
+                    color: hex,
+                    roughness: 0.45,
+                    metalness: 0.1,
+                    transparent: !solidMode3d || dimmed,
+                    opacity: dimmed ? 0.12 : (solidMode3d ? 0.96 : 0.72)
+                });
+
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(pos.w, pos.h, pos.d), mat);
+                mesh.position.set(pos.x, pos.y, pos.z);
+                mesh.userData = { locId: loc.id };
+                slotGroup3d.add(mesh);
+                slotMeshes3d.push(mesh);
+            });
+        }
+
+        function onPointerMove3d(e) {
+            if (!renderer3d || !camera3d) return;
+            const rect = renderer3d.domElement.getBoundingClientRect();
+            mouse3d.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse3d.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster3d.setFromCamera(mouse3d, camera3d);
+            const hits = raycaster3d.intersectObjects(slotMeshes3d);
+            const tip = document.getElementById('tooltip3d');
+            if (!tip) return;
+
+            if (hits.length > 0) {
+                const loc = allLocations.find(l => l.id === hits[0].object.userData.locId);
+                if (loc) {
+                    const eff = getEffectiveStatus(loc);
+                    const stText = eff === 'EMPTY' ? 'ว่าง (เขียว)' : eff === 'OCCUPIED' ? 'ไม่ว่าง (แดง)' : 'งดใช้งาน (ดำ)';
+                    tip.innerHTML = `
+                        <div class="font-bold text-amber-400 font-mono">${loc.code}</div>
+                        <div class="text-zinc-300">Zone: ${loc.zone} • สถานะ: <span class="font-semibold">${stText}</span></div>
+                        <div class="text-zinc-400 font-mono">Qty: ${loc.currentQty}/${loc.maxCap} • Asset: ${loc.assetId || '-'}</div>
+                    `;
+                    tip.style.left = `${e.clientX + 14}px`;
+                    tip.style.top = `${e.clientY + 14}px`;
+                    tip.classList.remove('hidden');
+                    return;
+                }
+            }
+            tip.classList.add('hidden');
+        }
+
+        function onDoubleClick3d(e) {
+            if (isPointerDragging3d || !renderer3d || !camera3d) return;
+            const rect = renderer3d.domElement.getBoundingClientRect();
+            mouse3d.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse3d.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster3d.setFromCamera(mouse3d, camera3d);
+            const hits = raycaster3d.intersectObjects(slotMeshes3d);
+            if (hits.length > 0) {
+                openPutawayModal(hits[0].object.userData.locId);
+            }
+        }
+
+        function setCameraPreset(preset) {
+            if (!camera3d || !controls3d) return;
+            if (preset === 'overview') {
+                camera3d.position.set(-14, 18, 48);
+                controls3d.target.set(28, 5, 14);
+            } else if (preset === 'aisle29') {
+                camera3d.position.set(-4, 3.5, 0);
+                controls3d.target.set(25, 3, 0);
+            } else if (preset === 'aisle28') {
+                camera3d.position.set(-4, 3.5, 14);
+                controls3d.target.set(25, 3, 14);
+            } else if (preset === 'sublevel') {
+                camera3d.position.set(-2, 2.2, -2.2);
+                controls3d.target.set(12, 1.4, -2.2);
+            }
+            controls3d.update();
+        }
+
+        function nudgeCamera(dx, dz) {
+            if (!camera3d || !controls3d) return;
+            camera3d.position.x += dx;
+            camera3d.position.z += dz;
+            controls3d.target.x += dx;
+            controls3d.target.z += dz;
+            controls3d.update();
+        }
+
+        function toggleSolidMode3d() {
+            solidMode3d = !solidMode3d;
+            const lbl = document.getElementById('labelSolidMode3d');
+            if (lbl) lbl.textContent = solidMode3d ? 'โหมด: สีทึบ' : 'โหมด: โปร่งแสง';
+            rebuild3dSlots();
+        }
+
+        function toggleHighlightEmpty3d() {
+            highlightEmpty3d = !highlightEmpty3d;
+            rebuild3dSlots();
+        }
+
+        function toggleBayLabels3d() {
+            showBayLabels3d = !showBayLabels3d;
+            if (labelGroup3d) labelGroup3d.visible = showBayLabels3d || showLocLabels3d;
+        }
+
+        function toggleLocationLabels3d() {
+            showLocLabels3d = !showLocLabels3d;
+            if (labelGroup3d) labelGroup3d.visible = showBayLabels3d || showLocLabels3d;
+        }
+
+        function toggleFirstPersonMode() {
+            firstPersonMode = !firstPersonMode;
+            const hud = document.getElementById('firstPersonHud');
+            if (hud) hud.classList.toggle('hidden', !firstPersonMode);
+            if (firstPersonMode && camera3d) {
+                camera3d.position.set(0, fpEyeHeight, 0);
+            }
+        }
+
+        function setFirstPersonEyeHeight(h) {
+            fpEyeHeight = h;
+            if (firstPersonMode && camera3d) camera3d.position.y = h;
+        }
+
+        function walkFirstPerson(step) {
+            if (!camera3d) return;
+            camera3d.position.x += step;
+            if (controls3d) controls3d.target.x += step;
+        }
+
+        function toggleFullscreen3d() {
+            const sec = document.getElementById('view3dSection');
+            if (!sec) return;
+            if (!document.fullscreenElement) {
+                sec.requestFullscreen?.().catch(() => sec.classList.toggle('pseudo-fullscreen'));
+            } else {
+                document.exitFullscreen?.().catch(() => sec.classList.remove('pseudo-fullscreen'));
+            }
+        }
+
+        function resize3dRenderer() {
+            const host = document.getElementById('canvas3dContainer');
+            if (!host || !renderer3d || !camera3d) return;
+            const w = Math.max(host.clientWidth, 300);
+            const h = Math.max(host.clientHeight, 300);
+            camera3d.aspect = w / h;
+            camera3d.updateProjectionMatrix();
+            renderer3d.setSize(w, h);
+        }
+
+        function animate3d() {
+            requestAnimationFrame(animate3d);
+            if (controls3d) controls3d.update();
+            if (renderer3d && scene3d && camera3d) renderer3d.render(scene3d, camera3d);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+            loadInitialData();
+            init3dScene();
+            refreshFromSupabase();
+        });
     </script>
 </body>
 </html>
